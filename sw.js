@@ -1,5 +1,5 @@
 /* Service worker de Cubo Tutor: funciona sin conexión.
-   ae01b29b2e cambia en cada build, así los móviles reciben siempre la última versión. */
+   La versión de abajo cambia en cada build, así los móviles reciben siempre la última. */
 var VERSION = 'ae01b29b2e';
 var CORE = 'cubo-tutor-core-' + VERSION;
 var RUNTIME = 'cubo-tutor-runtime';
