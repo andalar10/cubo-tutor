@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cubo Tutor</title>
+<meta name="description" content="Aprende a resolver el cubo de Rubik 3x3 por capas, paso a paso, a partir de fotos de tu cubo.">
+<meta name="theme-color" content="#0a6c85">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cubo Tutor">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="claude:search" content="Tutor interactivo para aprender a resolver el cubo de Rubik 3x3 por capas. Haces una foto de cada cara, corriges los colores y sigues los 7 pasos del método de principiantes con un cubo 3D animado y cada algoritmo explicado. Parecido a un solucionador de cubo de Rubik con lecciones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+/*__SOLVER__*/
+</script>
+<script>
+/*__APP__*/
+</script>
+<script>
+// PWA: sin conexión y como app instalada (solo con https, no al abrir el archivo suelto)
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
+</script>
+</body>
+</html>

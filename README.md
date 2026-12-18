@@ -1,0 +1,16 @@
+# Cubo Tutor
+
+PWA en español para aprender a resolver el cubo de Rubik 3x3 por capas (método de principiantes en 7 pasos), a partir de fotos de las 6 caras. Cubo 3D animado, explicación de cada movimiento y de por qué se hace.
+
+- Sin frameworks ni dependencias: un único `index.html` generado con `node build.js` a partir de `src/`.
+- PWA: `manifest.webmanifest`, `sw.js` (funciona sin conexión; se regenera en cada build con una versión nueva) e `icons/` (`python3 tools/make_icons.py`).
+- Despliegue: Vercel como sitio estático (la raíz del repositorio). Cada push a `main` despliega.
+
+## Desarrollo
+```
+node build.js                 # regenera index.html y sw.js
+node test/solver.test.js 500  # pruebas del solucionador (mezclas aleatorias)
+python3 test/e2e_auto.py      # fotos barajadas y giradas -> estado correcto (Playwright + Chrome)
+python3 test/e2e_coach.py     # recorre los 7 pasos del tutor
+```
+Historial de funcionalidades y lista de comprobaciones clave: `CHANGELOG.md`.

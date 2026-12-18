@@ -1,0 +1,48 @@
+# Cubo Tutor — CHANGELOG
+
+Histórico de funcionalidades (no de commits técnicos).
+
+## 1.0 — 2026-12-18
+- Tutor para aprender a resolver el cubo 3x3 por capas en los 7 pasos del vídeo de Cuby (cruz, esquinas de la 1ª capa, capa media, cruz de la última capa, aristas, esquinas en su sitio, orientar esquinas), con los algoritmos de su descripción.
+- Captura de las 6 caras con cámara o galería (selector de archivo), encuadre con arrastre y zoom, lectura de los 9 colores de cada cara.
+- Clasificación de colores usando los 6 centros como referencia (espacio Lab, 9 pegatinas por color).
+- Revisión en red 2D: pintar pegatinas, girar caras, contador por color, validación del cubo (colores, esquinas, aristas, paridad) y giro automático de caras que ayuda a encontrar un cubo válido.
+- Entrada manual de colores y cubo de ejemplo aleatorio.
+- Cubo 3D (CSS) con giros animados, arrastrar para girar la vista, ver por detrás, letras de las caras.
+- Lecciones por pieza: dónde está, adónde va, movimientos agrupados con su porqué, piezas resaltadas en el cubo.
+- Controles: lección anterior/siguiente, paso a paso adelante/atrás, reproducir, velocidad, saltar a cualquier movimiento.
+- Modo reto: oculta los movimientos para intentarlo antes de mirar.
+- Notación explicada, chuleta de los 7 pasos con sus algoritmos.
+
+## Comprobaciones clave (detectar regresiones)
+Ejecutar tras cada cambio relevante:
+- `node test/solver.test.js 3000` — todas las mezclas se resuelven, las lecciones se reproducen de principio a fin, geometría y movimientos coherentes, validación y autocorrección de giros.
+- `python3 test/e2e_anim.py` — las animaciones 3D coinciden con las permutaciones del solver (22 movimientos).
+- `python3 test/e2e_photos.py` — 6 fotos sintéticas con ruido dan 0 diferencias en los 54 colores.
+- `python3 test/e2e.py` — flujo cubo de ejemplo → revisión → tutor sin errores de consola.
+- Funciones que no deben desaparecer (grep en `src/`): `solve`, `validate`, `autoFixRotations`, `rotateFaceBlock`, `classify`, `Cube3D`, `buildCapture`, `buildReview`, `buildLearn`, `stagesInfo`.
+
+## 1.1 — 2026-12-18
+- Selección de las 6 fotos de golpe desde la galería (se asignan por orden: delante, derecha, detrás, izquierda, arriba, abajo). Motivo: el entorno no permite abrir la cámara desde la página.
+- Comprobación nueva: `python3 test/e2e_batch.py`.
+
+## 1.2 — 2026-12-18
+- Fotos en cualquier orden y con cualquier giro: la app reconoce qué cara es cada foto por el color de su centro y la gira sola hasta que el cubo es válido.
+- La pantalla de fotos prioriza "Elegir las 6 fotos" de una vez; hacerlas una por una queda en un desplegable.
+- Avisa si faltan fotos (menos de 6) o si hay una cara repetida (dos centros del mismo color).
+- La detección de giros tolera algún color mal leído (elige la combinación con más piezas coherentes).
+- Comprobaciones nuevas: `autoFixBest`, `arrangeSamples`, `finishCapture` (test/e2e_auto.py con fotos barajadas y giradas).
+
+## 1.3 — 2026-12-18
+- Tutor movimiento a movimiento: tarjeta "Ahora toca" con el movimiento en grande, explicado con palabras (qué cara giras y hacia dónde), cuál viene después y un botón grande para hacerlo; "Deshacer" para volver.
+- Aviso al empezar cada bloque para comparar el cubo real con el 3D, y qué debe verse al terminar cada lección/paso.
+- Apartado "¿Por qué lo hacemos así y cómo lo consigo?" en cada paso: motivo, cómo conseguirlo y cómo debe quedar.
+- Explicaciones más claras de cada bloque de movimientos (por qué sirve el algoritmo).
+- "Ver bloque" reproduce solo el bloque actual y se pausa al final; la lista completa de movimientos queda en un desplegable.
+- Comprobaciones nuevas: `moveHow`, `groupBounds`; `python3 test/e2e_coach.py` recorre los 7 pasos pulsando el botón grande.
+
+## 1.4 — 2026-12-18
+- Convertida en PWA: manifest, iconos (también adaptables), service worker con versión por build (funciona sin conexión) y botón "Instalar" cuando el navegador lo permite.
+- Con dominio propio la cámara funciona: "Hacer foto" abre la cámara del móvil.
+- Repositorio: `index.html` y `sw.js` generados en la raíz (antes `dist/`); `vercel.json`, `README.md`.
+- Comprobaciones nuevas: `test/e2e_pwa.py` (service worker, manifest y recarga sin conexión).

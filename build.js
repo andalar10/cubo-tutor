@@ -1,0 +1,11 @@
+// Inserta CSS, solver y app en un único index.html (sin minificar) y genera sw.js con la versión.
+var fs = require('fs'), path = require('path');
+var r = function (f) { return fs.readFileSync(path.join(__dirname, 'src', f), 'utf8'); };
+var out = r('index.template.html')
+  .replace('/*__CSS__*/', function () { return r('style.css'); })
+  .replace('/*__SOLVER__*/', function () { return r('solver.js'); })
+  .replace('/*__APP__*/', function () { return r('app.js'); });
+fs.writeFileSync(path.join(__dirname, 'index.html'), out);
+var ver = require('crypto').createHash('sha1').update(out).digest('hex').slice(0, 10);
+fs.writeFileSync(path.join(__dirname, 'sw.js'), r('sw.template.js').split('__VERSION__').join(ver));
+console.log('index.html', out.length, 'bytes · sw.js versión', ver);
