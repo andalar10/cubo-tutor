@@ -80,3 +80,7 @@ Ejecutar tras cada cambio relevante:
 - Niveles por paso: se empieza siempre en el nivel fácil ("para aprender") y en cada lección hay un botón "Ya lo domino: método más rápido" (y "Volver al método para aprender"). Al cambiarlo la app recalcula desde ese paso y no pierdes el sitio. Los pasos marcados como dominados se recuerdan en el navegador y empiezan rápidos la próxima vez; en la pantalla de revisión se pueden reiniciar ("Empezar de cero en el nivel fácil").
 - Esquinas de la 1ª capa en modo aprender: si el blanco de la esquina mira al suelo, primero se orienta con un giro rápido (cara, capa de abajo, cara al revés) sin romper la cruz; así el método de la cruz sirve en el 100% de los casos y ya no se usan los ciclos de respaldo.
 - Comprobaciones nuevas: `test/e2e_levels.py` (cambio de nivel, persistencia, reinicio); `learn2.test.js` resuelve con niveles mezclados por paso.
+
+## 2.1 — 2026-12-19
+- Esquinas de la 1ª capa (modo aprender): antes de bajar la arista de la cruz, la esquina se casa con el centro de la cara que se va a girar y se guarda lejos de ella. Orden fijo: casa, guárdala, baja la arista, mete la esquina, sube la cruz (a veces con giros de más, a propósito). Sigue resolviendo el 100% de los casos.
+

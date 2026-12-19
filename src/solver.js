@@ -503,6 +503,8 @@
         Dm.forEach(function (a) { Dm.forEach(function (b) {
           var cost = a.length + b.length;
           if (best && cost >= best.cost) return;
+          var pa = findCorner(applyAlg(base, a.join(' ')), colors);    // la esquina debe quedar guardada, lejos de la cara que se gira
+          if (CORNER_NAMES[pa].indexOf(F) >= 0) return;
           var s2 = applyAlg(base, a.concat([M], b, [Mi]).join(' '));
           if (!cornerSolved(s2, pick.t)) return;
           for (var e = 0; e < 4; e++) if (!edgeSolved(s2, e)) return;
@@ -515,7 +517,17 @@
     var fc = S.nm(cen(st, best.F)), nmc = colors.map(function (c) { return S.nm(c); }).join('-'), g = [];
     if (orient) g.splice(g.length, 0, { label: 'Orienta la esquina: pon el ' + S.nm(W) + ' de lado (' + orient.alg.join(' ') + ')', alg: orient.alg, why: 'Ahora el ' + S.nm(W) + ' de la esquina mira hacia abajo, y así el método no funciona. Este giro rápido (una cara, la capa de abajo y la cara al revés) la deja con el ' + S.nm(W) + ' de lado y no rompe tu cruz. Después ya se hace como siempre.' });
     if (pre) g.unshift({ label: 'Sácala de arriba: baja a la capa de abajo', alg: pre, why: 'La esquina está arriba pero mal puesta. Este ciclo la baja a la capa de abajo sin tocar tu cruz, para poder prepararla.' });
-    if (best.a.length) g.push({ label: 'Guarda la esquina: aléjala de la cara ' + fc + ' (' + best.a.join(' ') + ')', alg: best.a, why: 'Gira solo la capa de abajo para que la esquina quede lejos de la cara ' + fc + ': así no le molesta cuando giremos esa cara.' });
+    // 1) casar: la esquina junto al centro de la cara que vamos a girar; 2) guardarla lejos de esa cara
+    var tot = ({ D: 1, D2: 2, "D'": 3 })[best.a[0]] || 0, qAlg = [[], ['D'], ['D2'], ["D'"]], cBest = null;
+    for (var ci = 0; ci < 4; ci++) {
+      var sc = applyAlg(base, qAlg[ci].join(' ')), pc2 = findCorner(sc, colors);
+      if (CORNER_NAMES[pc2].indexOf(best.F) < 0) continue;
+      var onFace = cornerSticker(sc, pc2, cen(st, best.F)) === best.F, sc2 = (onFace ? 0 : 10) + Math.min(ci, 4 - ci);
+      if (!cBest || sc2 < cBest.sc) cBest = { sc: sc2, ci: ci, onFace: onFace };
+    }
+    var gi = ((tot - cBest.ci) % 4 + 4) % 4;
+    if (cBest.ci) g.push({ label: 'Casa la esquina con el centro ' + fc + ' (' + qAlg[cBest.ci].join(' ') + ')', alg: qAlg[cBest.ci], why: 'Gira solo la capa de abajo para dejar la esquina ' + nmc + ' junto al centro ' + fc + (cBest.onFace ? ', con su ' + fc + ' mirando a ese centro' : '') + '. Esa es la cara que vas a girar después.' });
+    g.push({ label: 'Guárdala: aléjala del centro ' + fc + ' (' + qAlg[gi].join(' ') + ')', alg: qAlg[gi], why: 'Gira la capa de abajo para apartar la esquina de la cara ' + fc + ': así no le molesta cuando giremos esa cara, y no se pierde.' + (cBest.ci && (cBest.ci + gi) % 4 === 0 ? ' Aquí la esquina vuelve a donde estaba: se casa siempre primero para saber qué cara vas a girar, aunque sobren giros.' : '') });
     g.push({ label: 'Baja la arista ' + S.nm(W) + '-' + fc + ' de la cruz (' + best.M + ')', alg: [best.M], why: 'Giras la cara ' + fc + ' un cuarto de vuelta: la arista ' + S.nm(W) + '-' + fc + ' sale de la cruz un momento (queda en el medio) y deja libre el hueco. No pasa nada: la recuperas al final.' });
     if (best.b.length) g.push({ label: 'Mete la esquina ' + nmc + ' (' + best.b.join(' ') + ')', alg: best.b, why: 'Gira solo la capa de abajo para colocar la esquina que guardaste justo en el sitio desde el que el siguiente giro la sube a su hueco.' });
     g.push({ label: 'Sube la cruz con la esquina colocada (' + best.Mi + ')', alg: [best.Mi], why: 'El giro inverso devuelve la arista ' + S.nm(W) + '-' + fc + ' a la cruz y sube la esquina a su hueco, con el ' + S.nm(W) + ' arriba. Comprueba que los otros dos colores coinciden con los centros de los lados.' });
