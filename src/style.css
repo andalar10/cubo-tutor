@@ -184,3 +184,8 @@ details.card > :last-child { margin-bottom: 16px; }
 .lesson .lhead .ltxt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lesson .lhead .ltitle { font-size: 1.12rem; font-weight: 700; }
 .lesson .lhead .chev { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; font-size: .8rem; color: var(--muted); }
+
+.stage3d.pin { position: sticky; top: 6px; z-index: 7; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.stage3d.pin .scene { height: 170px; }
+.stage3d.pin .caption { padding-top: 4px; padding-bottom: 4px; }
+.cube-tools button.on { outline: 2px solid var(--accent); }

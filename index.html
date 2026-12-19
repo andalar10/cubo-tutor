@@ -205,6 +205,11 @@ details.card > :last-child { margin-bottom: 16px; }
 .lesson .lhead .ltitle { font-size: 1.12rem; font-weight: 700; }
 .lesson .lhead .chev { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; font-size: .8rem; color: var(--muted); }
 
+.stage3d.pin { position: sticky; top: 6px; z-index: 7; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.stage3d.pin .scene { height: 170px; }
+.stage3d.pin .caption { padding-top: 4px; padding-bottom: 4px; }
+.cube-tools button.on { outline: 2px solid var(--accent); }
+
 </style>
 </head>
 <body>
@@ -1595,11 +1600,20 @@ details.card > :last-child { margin-bottom: 16px; }
     var caption = h('div', { class: 'caption' });
     var cube = new Cube3D(scene);
     var lblBtn = h('button', { 'aria-label': 'Mostrar letras de las caras', title: 'Letras de las caras', onclick: function () { cube.setLabels(!cube.labels); lblBtn.classList.toggle('on', cube.labels); } }, 'ABC');
+    var big = window.innerWidth < 400 ? 52 : 62;
+    var pinBtn = h('button', { 'aria-label': 'Fijar el cubo arriba, más pequeño', title: 'Fijar el cubo arriba', onclick: function () { setPin(!pinned); } }, '📌');
+    var pinned = true;
+    function setPin(v) {
+      pinned = v; stage.classList.toggle('pin', v); pinBtn.classList.toggle('on', v);
+      scene.style.setProperty('--S', (v ? 32 : big) + 'px');
+    }
     var tools = h('div', { class: 'cube-tools' },
+      pinBtn,
       h('button', { 'aria-label': 'Ver por detrás', title: 'Ver por detrás', onclick: function () { cube.ry += 180; cube.applyView(); } }, '⟲'),
       h('button', { 'aria-label': 'Vista inicial', title: 'Vista inicial', onclick: function () { cube.rx = -26; cube.ry = -38; cube.applyView(); } }, '◎'),
       lblBtn);
     var stage = h('div', { class: 'stage3d' }, scene, tools, caption);
+    setPin(true);
     // girar la vista arrastrando
     (function () {
       var down = null;

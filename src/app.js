@@ -579,11 +579,20 @@
     var caption = h('div', { class: 'caption' });
     var cube = new Cube3D(scene);
     var lblBtn = h('button', { 'aria-label': 'Mostrar letras de las caras', title: 'Letras de las caras', onclick: function () { cube.setLabels(!cube.labels); lblBtn.classList.toggle('on', cube.labels); } }, 'ABC');
+    var big = window.innerWidth < 400 ? 52 : 62;
+    var pinBtn = h('button', { 'aria-label': 'Fijar el cubo arriba, más pequeño', title: 'Fijar el cubo arriba', onclick: function () { setPin(!pinned); } }, '📌');
+    var pinned = true;
+    function setPin(v) {
+      pinned = v; stage.classList.toggle('pin', v); pinBtn.classList.toggle('on', v);
+      scene.style.setProperty('--S', (v ? 32 : big) + 'px');
+    }
     var tools = h('div', { class: 'cube-tools' },
+      pinBtn,
       h('button', { 'aria-label': 'Ver por detrás', title: 'Ver por detrás', onclick: function () { cube.ry += 180; cube.applyView(); } }, '⟲'),
       h('button', { 'aria-label': 'Vista inicial', title: 'Vista inicial', onclick: function () { cube.rx = -26; cube.ry = -38; cube.applyView(); } }, '◎'),
       lblBtn);
     var stage = h('div', { class: 'stage3d' }, scene, tools, caption);
+    setPin(true);
     // girar la vista arrastrando
     (function () {
       var down = null;

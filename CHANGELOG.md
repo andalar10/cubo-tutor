@@ -66,3 +66,6 @@ Ejecutar tras cada cambio relevante:
 ## 1.7 — 2026-12-19
 - La descripción de cada lección se puede contraer (flecha junto al título) para ver el bloque de movimientos justo debajo del cubo 3D sin hacer scroll. El estado se mantiene al cambiar de lección.
 
+## 1.8 — 2026-12-19
+- Cubo 3D fijado arriba y más pequeño mientras haces scroll por la explicación (botón 📌 para soltarlo y verlo grande).
+
