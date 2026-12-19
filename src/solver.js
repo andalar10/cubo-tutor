@@ -522,7 +522,7 @@
     for (var ci = 0; ci < 4; ci++) {
       var sc = applyAlg(base, qAlg[ci].join(' ')), pc2 = findCorner(sc, colors);
       if (CORNER_NAMES[pc2].indexOf(best.F) < 0) continue;
-      var onFace = cornerSticker(sc, pc2, cen(st, best.F)) === best.F, sc2 = (onFace ? 0 : 10) + Math.min(ci, 4 - ci);
+      var onFace = cornerSticker(sc, pc2, cen(st, best.F)) === best.F, g2 = ((tot - ci) % 4 + 4) % 4, sc2 = (ci === 2 ? 100 : 0) + (g2 === 2 ? 30 : 0) + (onFace ? 0 : 10) + Math.min(ci, 4 - ci);
       if (!cBest || sc2 < cBest.sc) cBest = { sc: sc2, ci: ci, onFace: onFace };
     }
     var gi = ((tot - cBest.ci) % 4 + 4) % 4;
