@@ -63,3 +63,6 @@ Ejecutar tras cada cambio relevante:
 - El selector de la pantalla de revisión pasa a llamarse "Método de enseñanza" y afecta a todos los pasos.
 - Comprobaciones nuevas: `node test/learn2.test.js 1500`; `LEARN=1 node test/solver.test.js 1500` resuelve todo en modo aprender.
 
+## 1.7 — 2026-12-19
+- La descripción de cada lección se puede contraer (flecha junto al título) para ver el bloque de movimientos justo debajo del cubo 3D sin hacer scroll. El estado se mantiene al cambiar de lección.
+

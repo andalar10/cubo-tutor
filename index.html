@@ -200,6 +200,11 @@ details.card > :last-child { margin-bottom: 16px; }
 .seg { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .seg[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
+.lesson .lhead { appearance: none; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; background: none; border: 0; padding: 0 0 6px; margin: 0; color: inherit; font: inherit; cursor: pointer; }
+.lesson .lhead .ltxt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lesson .lhead .ltitle { font-size: 1.12rem; font-weight: 700; }
+.lesson .lhead .chev { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; font-size: .8rem; color: var(--muted); }
+
 </style>
 </head>
 <body>
@@ -1668,9 +1673,11 @@ details.card > :last-child { margin-bottom: 16px; }
       buildTabs();
       var s = stages[l.stage - 1], first = L.li === 0 || lessons[L.li - 1].stage !== l.stage;
       var si = lessons.filter(function (x) { return x.stage === l.stage; }), pos = si.indexOf(l) + 1;
-      lessonBox.appendChild(h('div', { class: 'kicker', text: 'Paso ' + l.stage + ' de 7 · lección ' + pos + ' de ' + si.length }));
-      lessonBox.appendChild(h('h3', { text: l.title }));
-      lessonBox.appendChild(h('p', { text: l.text }));
+      var open = L.textOpen !== false;
+      lessonBox.appendChild(h('button', { class: 'lhead', type: 'button', 'aria-expanded': String(open), 'aria-label': open ? 'Ocultar la descripción de la lección' : 'Mostrar la descripción de la lección', onclick: function () { L.textOpen = !open; renderLesson(); } },
+        h('span', { class: 'ltxt' }, h('span', { class: 'kicker', text: 'Paso ' + l.stage + ' de 7 · lección ' + pos + ' de ' + si.length }), h('span', { class: 'ltitle', text: l.title })),
+        h('span', { class: 'chev', text: open ? '▲' : '▼' })));
+      if (open) lessonBox.appendChild(h('p', { text: l.text }));
       var hidden = L.auto && !L.revealed[L.li] && l.moves.length;
       if (hidden) {
         lessonBox.appendChild(h('p', { class: 'muted', text: 'Prueba a hacerlo con tu cubo antes de mirar. Las piezas que importan brillan en el cubo 3D.' }));

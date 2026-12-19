@@ -657,9 +657,11 @@
       buildTabs();
       var s = stages[l.stage - 1], first = L.li === 0 || lessons[L.li - 1].stage !== l.stage;
       var si = lessons.filter(function (x) { return x.stage === l.stage; }), pos = si.indexOf(l) + 1;
-      lessonBox.appendChild(h('div', { class: 'kicker', text: 'Paso ' + l.stage + ' de 7 · lección ' + pos + ' de ' + si.length }));
-      lessonBox.appendChild(h('h3', { text: l.title }));
-      lessonBox.appendChild(h('p', { text: l.text }));
+      var open = L.textOpen !== false;
+      lessonBox.appendChild(h('button', { class: 'lhead', type: 'button', 'aria-expanded': String(open), 'aria-label': open ? 'Ocultar la descripción de la lección' : 'Mostrar la descripción de la lección', onclick: function () { L.textOpen = !open; renderLesson(); } },
+        h('span', { class: 'ltxt' }, h('span', { class: 'kicker', text: 'Paso ' + l.stage + ' de 7 · lección ' + pos + ' de ' + si.length }), h('span', { class: 'ltitle', text: l.title })),
+        h('span', { class: 'chev', text: open ? '▲' : '▼' })));
+      if (open) lessonBox.appendChild(h('p', { text: l.text }));
       var hidden = L.auto && !L.revealed[L.li] && l.moves.length;
       if (hidden) {
         lessonBox.appendChild(h('p', { class: 'muted', text: 'Prueba a hacerlo con tu cubo antes de mirar. Las piezas que importan brillan en el cubo 3D.' }));
