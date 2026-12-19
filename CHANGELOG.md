@@ -68,4 +68,5 @@ Ejecutar tras cada cambio relevante:
 
 ## 1.8 — 2026-12-19
 - Cubo 3D fijado arriba y más pequeño mientras haces scroll por la explicación (botón 📌 para soltarlo y verlo grande).
+- El aviso "Es el último movimiento de este bloque" solo sale en bloques de más de un movimiento (en el modo aprender casi todos tienen uno).
 

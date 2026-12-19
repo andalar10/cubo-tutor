@@ -1705,7 +1705,8 @@ details.card > :last-child { margin-bottom: 16px; }
           coach.appendChild(h('div', { class: 'kicker', text: 'Bloque ' + (bi + 1) + ' de ' + bounds.length + ' · movimiento ' + (inb + 1) + ' de ' + cg.g.moves.length }));
           coach.appendChild(h('div', { class: 'lbl', text: cg.g.label }));
           coach.appendChild(h('div', { class: 'now' }, h('span', { class: 'bigmove', text: tok }), h('span', { class: 'howmove', text: moveHow(tok) })));
-          coach.appendChild(h('div', { class: 'muted small', text: inb + 1 < cg.g.moves.length ? 'Después: ' + cg.g.moves[inb + 1] : 'Es el último movimiento de este bloque.' }));
+          if (inb + 1 < cg.g.moves.length) coach.appendChild(h('div', { class: 'muted small', text: 'Después: ' + cg.g.moves[inb + 1] }));
+          else if (cg.g.moves.length > 1) coach.appendChild(h('div', { class: 'muted small', text: 'Es el último movimiento de este bloque.' }));
           if (inb === 0 && bi > 0) coach.appendChild(h('div', { class: 'tipline', text: 'Antes de seguir, compara tu cubo con el 3D: deben ser iguales.' }));
           if (cg.g.why && inb === 0) coach.appendChild(h('div', { class: 'why', text: cg.g.why }));
           coach.appendChild(h('div', { class: 'row' },
