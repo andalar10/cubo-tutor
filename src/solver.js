@@ -472,6 +472,38 @@
     sizes.forEach(function (n) { out.push(t.slice(i, i + n)); i += n; });
     return out;
   }
+
+  /* Paso 2 en modo aprender: "guarda la esquina, baja la arista de la cruz, mete la esquina, sube la cruz" (D^a M D^b M') */
+  var CORNER_OUT = { URF: ["R'", "D'", 'R', 'D'], UBR: ["B'", "D'", 'B', 'D'], ULB: ["L'", "D'", 'L', 'D'], UFL: ["F'", "D'", 'F', 'D'] };
+  var FACE_COLORS_SIDE = ['F', 'R', 'B', 'L'];
+  function cornerSandwich(S, st, pick, colors, W) {
+    var base = st, pre = null;
+    if (pick.p < 4) { pre = CORNER_OUT[CORNER_NAMES[pick.p]]; base = applyAlg(st, pre.join(' ')); }
+    var okBefore = [0, 1, 2, 3].filter(function (t) { return cornerSolved(st, t); });
+    var Dm = [[], ['D'], ['D2'], ["D'"]], best = null;
+    FACE_COLORS_SIDE.forEach(function (F) {
+      ['', "'"].forEach(function (m) {
+        var M = F + m, Mi = F + (m ? '' : "'");
+        Dm.forEach(function (a) { Dm.forEach(function (b) {
+          var cost = a.length + b.length;
+          if (best && cost >= best.cost) return;
+          var s2 = applyAlg(base, a.concat([M], b, [Mi]).join(' '));
+          if (!cornerSolved(s2, pick.t)) return;
+          for (var e = 0; e < 4; e++) if (!edgeSolved(s2, e)) return;
+          for (var i = 0; i < okBefore.length; i++) if (!cornerSolved(s2, okBefore[i])) return;
+          best = { cost: cost, F: F, M: M, Mi: Mi, a: a, b: b };
+        }); });
+      });
+    });
+    if (!best) return null;
+    var fc = S.nm(cen(st, best.F)), nmc = colors.map(function (c) { return S.nm(c); }).join('-'), g = [];
+    if (pre) g.push({ label: 'Sácala de arriba: baja a la capa de abajo', alg: pre, why: 'La esquina está arriba pero mal puesta. Este ciclo la baja a la capa de abajo sin tocar tu cruz, para poder prepararla.' });
+    if (best.a.length) g.push({ label: 'Guarda la esquina: aléjala de la cara ' + fc + ' (' + best.a.join(' ') + ')', alg: best.a, why: 'Gira solo la capa de abajo para que la esquina quede lejos de la cara ' + fc + ': así no le molesta cuando giremos esa cara.' });
+    g.push({ label: 'Baja la arista ' + S.nm(W) + '-' + fc + ' de la cruz (' + best.M + ')', alg: [best.M], why: 'Giras la cara ' + fc + ' un cuarto de vuelta: la arista ' + S.nm(W) + '-' + fc + ' sale de la cruz un momento (queda en el medio) y deja libre el hueco. No pasa nada: la recuperas al final.' });
+    if (best.b.length) g.push({ label: 'Mete la esquina ' + nmc + ' (' + best.b.join(' ') + ')', alg: best.b, why: 'Gira solo la capa de abajo para colocar la esquina que guardaste justo en el sitio desde el que el siguiente giro la sube a su hueco.' });
+    g.push({ label: 'Sube la cruz con la esquina colocada (' + best.Mi + ')', alg: [best.Mi], why: 'El giro inverso devuelve la arista ' + S.nm(W) + '-' + fc + ' a la cruz y sube la esquina a su hueco, con el ' + S.nm(W) + ' arriba. Comprueba que los otros dos colores coinciden con los centros de los lados.' });
+    return g;
+  }
   /* ===================================================== PASO 2: esquinas 1ª capa */
   function stage2(S) {
     var W = cen(S.state, 'U'), guard = 0;
@@ -486,6 +518,13 @@
       });
       var colors = cornerHome(st, pick.t), groups = [], sim = st.slice();
       var nmc = colors.map(function (c) { return S.nm(c); }).join('-');
+      if (S.learn) {
+        var sw = cornerSandwich(S, st, pick, colors, W);
+        if (sw) {
+          S.add(2, 'Esquina ' + nmc, 'La esquina ' + nmc + ' está en ' + whereES(CORNER_NAMES[pick.p]) + '. Su sitio es el hueco de arriba entre los centros ' + colors.map(function (c) { return S.nm(c); }).join(', ') + ', con el ' + S.nm(W) + ' mirando arriba. Se hace como la cruz, apoyándote en la arista de la cruz que está al lado del hueco: guardas la esquina abajo, bajas esa arista, metes la esquina y subes la cruz con la esquina ya colocada.', sw, [colors]);
+          continue;
+        }
+      }
       var text = 'La esquina ' + nmc + ' está en ' + whereES(CORNER_NAMES[pick.p]) + '. Su sitio es el hueco de arriba entre los centros ' + colors.map(function (c) { return S.nm(c); }).join(', ') + ', con el ' + S.nm(W) + ' mirando arriba.';
       var p = pick.p, rot;
       if (p < 4) {

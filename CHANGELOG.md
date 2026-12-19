@@ -70,3 +70,7 @@ Ejecutar tras cada cambio relevante:
 - Cubo 3D fijado arriba y más pequeño mientras haces scroll por la explicación (botón 📌 para soltarlo y verlo grande).
 - El aviso "Es el último movimiento de este bloque" solo sale en bloques de más de un movimiento (en el modo aprender casi todos tienen uno).
 
+## 1.9 — 2026-12-19
+- Esquinas de la 1ª capa en modo aprender, con el mismo método que la cruz y sin girar el cubo entero: guarda la esquina abajo, baja la arista de la cruz que está junto al hueco, mete la esquina y sube la cruz con la esquina colocada. (~70% de los casos; el resto sigue con el ciclo R' D' R D por bloques.) Si la esquina está arriba mal puesta, primero se baja.
+- Comprobaciones: `learn2.test.js` verifica el orden del método (baja/sube inversos) y las esquinas siguen resolviéndose en 1.500 mezclas (`cornerSandwich`).
+
