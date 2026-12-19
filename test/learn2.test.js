@@ -37,5 +37,14 @@ for (var i = 0; i < N; i++) {
     }
   });
 }
+// niveles mezclados por paso: siempre se resuelve
+var mixBad = 0;
+for (var q = 0; q < Math.min(N, 600); q++) {
+  var st0 = S.scramble(25, rnd).state, lv = {};
+  for (var k = 1; k <= 7; k++) lv[k] = rnd() < 0.5 ? 'fast' : 'learn';
+  var rr = S.solve(st0, { levels: lv });
+  if (!rr.ok || !S.isSolved(rr.finalState)) mixBad++;
+}
+if (mixBad) bad('niveles mezclados sin resolver', mixBad);
 console.log(fail ? 'FALLOS: ' + fail : 'TODO OK', '| mezclas', N, '| ciclos', cyc, '| mitades', halves, '| formas de cruz', shapes, '| esquinas con método de la cruz', sandw);
 process.exit(fail ? 1 : 0);

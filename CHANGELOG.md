@@ -74,3 +74,9 @@ Ejecutar tras cada cambio relevante:
 - Esquinas de la 1ª capa en modo aprender, con el mismo método que la cruz y sin girar el cubo entero: guarda la esquina abajo, baja la arista de la cruz que está junto al hueco, mete la esquina y sube la cruz con la esquina colocada. (~70% de los casos; el resto sigue con el ciclo R' D' R D por bloques.) Si la esquina está arriba mal puesta, primero se baja.
 - Comprobaciones: `learn2.test.js` verifica el orden del método (baja/sube inversos) y las esquinas siguen resolviéndose en 1.500 mezclas (`cornerSandwich`).
 
+
+
+## 2.0 — 2026-12-19
+- Niveles por paso: se empieza siempre en el nivel fácil ("para aprender") y en cada lección hay un botón "Ya lo domino: método más rápido" (y "Volver al método para aprender"). Al cambiarlo la app recalcula desde ese paso y no pierdes el sitio. Los pasos marcados como dominados se recuerdan en el navegador y empiezan rápidos la próxima vez; en la pantalla de revisión se pueden reiniciar ("Empezar de cero en el nivel fácil").
+- Esquinas de la 1ª capa en modo aprender: si el blanco de la esquina mira al suelo, primero se orienta con un giro rápido (cara, capa de abajo, cara al revés) sin romper la cruz; así el método de la cruz sirve en el 100% de los casos y ya no se usan los ciclos de respaldo.
+- Comprobaciones nuevas: `test/e2e_levels.py` (cambio de nivel, persistencia, reinicio); `learn2.test.js` resuelve con niveles mezclados por paso.

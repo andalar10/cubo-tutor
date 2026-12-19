@@ -189,3 +189,6 @@ details.card > :last-child { margin-bottom: 16px; }
 .stage3d.pin .scene { height: 170px; }
 .stage3d.pin .caption { padding-top: 4px; padding-bottom: 4px; }
 .cube-tools button.on { outline: 2px solid var(--accent); }
+
+.levelrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.btn.small { padding: 8px 12px; font-size: .85rem; min-height: 0; }
