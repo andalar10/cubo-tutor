@@ -9,22 +9,28 @@ async def main():
         await pg.goto('file:///home/claude/cubo-tutor/index.html')
         await pg.click('text=Cubo de ejemplo')
         await pg.click('text=Resolver y enseñarme')
-        await pg.wait_for_selector('.levelrow')
+        await pg.wait_for_selector('.more')
+        async def openmore():
+            if not await pg.evaluate("document.querySelector('.more').open"): await pg.click('.more summary')
+        await openmore()
         t0 = await pg.inner_text('.levelrow')
         n0 = await pg.locator('.lesson .coach .lbl').first.inner_text() if await pg.locator('.coach').count() else ''
         # ir a un paso intermedio (3) y marcarlo como dominado
-        await pg.click('.stage-tabs button:has-text("3 ·")'); await pg.wait_for_timeout(300)
+        await pg.click('.stepper .st-bar button[aria-label^="Ir al paso 3"]'); await pg.wait_for_timeout(300)
+        await openmore()
         await pg.click('text=Ya lo domino'); await pg.wait_for_timeout(500)
+        await openmore()
         t1 = await pg.inner_text('.levelrow')
         kick = await pg.inner_text('.lesson .lhead .kicker')
         print('antes:', t0.replace('\n',' | ')); print('después:', t1.replace('\n',' | ')); print(kick)
         labs = await pg.locator('.lesson .coach .lbl').all_inner_texts()
         print('bloque actual:', labs[:1])
         # revertir
-        await pg.click('text=Volver al método para aprender'); await pg.wait_for_timeout(500)
+        await openmore(); await pg.click('text=Volver al método para aprender'); await pg.wait_for_timeout(500)
+        await openmore()
         print('revertido:', (await pg.inner_text('.levelrow')).replace('\n',' | '))
         # persistencia: marcar y recargar
-        await pg.click('text=Ya lo domino'); await pg.wait_for_timeout(400)
+        await openmore(); await pg.click('text=Ya lo domino'); await pg.wait_for_timeout(400)
         await pg.reload(); await pg.click('text=Cubo de ejemplo')
         note = await pg.inner_text('.method')
         print('método:', note.replace('\n',' | ')[:240])

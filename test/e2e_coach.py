@@ -14,7 +14,7 @@ async def main():
         for _ in range(6):
             if await pg.locator('.coach').count(): break
             await pg.click('[aria-label="Lección siguiente"]'); await pg.wait_for_timeout(200)
-        await pg.wait_for_selector('.coach'); await pg.fill('#speed','3')
+        await pg.wait_for_selector('.coach'); await pg.click('.more summary'); await pg.fill('#speed','3')
         await pg.screenshot(path='shots/c1.png', full_page=True)
         print('coach:', (await pg.inner_text('.coach')).replace('\n',' | '))
         n=0

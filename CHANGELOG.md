@@ -86,3 +86,9 @@ Ejecutar tras cada cambio relevante:
 - "Casa" y "Guárdala" usan siempre giros de un cuarto de vuelta (nunca D2): se casa con un giro y se guarda con el contrario.
 - "Casa la esquina" ahora casa de verdad: el color de la esquina que coincide con el centro queda mirando a ese centro (por ejemplo, naranja con naranja). Se elige la cara que lo permite y, entre esas, la que evita medias vueltas en casar y guardar cuando se puede.
 
+## v2.2 · Pantalla de aprendizaje más clara
+- Cabecera "Paso n de 7" con el nombre del paso y una barra de 7 tramos (hechos, actual, pendientes) que sirve también para saltar de paso.
+- Cada paso lleva una etiqueta: Intuitivo (cruz), Entender (esquinas, capa media, giro de esquinas) o Memorizar (cruz de arriba, aristas, esquinas de sitio).
+- Tarjeta de introducción del paso con la idea y el algoritmo partido en trozos para memorizarlo.
+- Menos ruido: de cada lección solo se ve la primera frase (el resto en "Más detalle"), "Entender el porqué" va plegado y velocidad, modo reto, notación, chuleta, nivel y "todos los movimientos" están juntos en "Ayuda y ajustes".
+- Comprobaciones clave: solve, autoFixBest, stagesInfo, buildLearn, setLevel, cornerSandwich y los tests e2e_levels / e2e_coach.

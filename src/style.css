@@ -192,3 +192,31 @@ details.card > :last-child { margin-bottom: 16px; }
 
 .levelrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .btn.small { padding: 8px 12px; font-size: .85rem; min-height: 0; }
+
+/* --- Pantalla de aprendizaje: menos ruido, paso claro --- */
+.stepper { display: flex; flex-direction: column; gap: 6px; padding: 2px 0 4px; }
+.stepper .st-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stepper .st-num { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.stepper .st-name { font: 700 1.25rem var(--display); }
+.stepper .st-bar { display: flex; gap: 4px; }
+.stepper .st-bar button { flex: 1; height: 10px; padding: 0; border: 0; border-radius: 6px; background: var(--line); cursor: pointer; }
+.stepper .st-bar button.done { background: var(--good); }
+.stepper .st-bar button.cur { background: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
+.tag { font-size: .74rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
+.tag.int { background: var(--accent-soft); color: var(--accent); }
+.tag.und { background: #e6f2e9; color: var(--good); }
+.tag.mem { background: #fdebd2; color: var(--warn); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.und { background: #153424; } :root:not([data-theme="light"]) .tag.mem { background: #3a2a10; } }
+.card.intro { border-left: 5px solid var(--accent); }
+.card.intro.und { border-left-color: var(--good); }
+.card.intro.mem { border-left-color: var(--warn); }
+.card.intro .ihead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.card.intro .goal { margin: 8px 0 4px; font-weight: 600; }
+.card.intro .idea { margin: 0 0 8px; color: var(--muted); font-size: .92rem; }
+.chunks { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.chunks code { padding: 4px 8px; border-radius: 8px; background: var(--accent-soft); }
+.lesson .lead { margin: 4px 0; }
+details.moredet summary, details.whybox summary { cursor: pointer; color: var(--accent); font-size: .9rem; }
+details.more { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+details.more summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+details.more .body { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }

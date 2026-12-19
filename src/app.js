@@ -153,7 +153,7 @@
     var idx = SCREENS.indexOf(A.screen);
     return h('div', { class: 'top' },
       h('div', { class: 'brand' }, h('i', null, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return h('b', { style: 'background:' + ['#f5f5f0', '#d62a1f', '#1da252', '#f7cf1e', '#f58220', '#1f5fd1', '#f5f5f0', '#1da252', '#d62a1f'][n - 1] }); })), 'Cubo Tutor'),
-      idx >= 0 ? h('div', { class: 'steps' }, SCREENS.map(function (s, i) { return h('span', { class: i === idx ? 'on' : (i < idx ? 'done' : '') }, lab[s]); })) : null);
+      idx >= 0 && A.screen !== 'learn' ? h('div', { class: 'steps' }, SCREENS.map(function (s, i) { return h('span', { class: i === idx ? 'on' : (i < idx ? 'done' : '') }, lab[s]); })) : null);
   }
   function go(screen) {
     A.screen = screen;
@@ -583,12 +583,40 @@
       { n: 7, short: 'Esquinas (giro)', why: 'Solo queda girar cada esquina sobre sí misma. El ciclo de 4 movimientos gira una esquina y descoloca el resto de forma temporal: al acabar la última esquina todo vuelve a su sitio.', how: ['Lleva una esquina mal girada a la posición que te indique la app, usando solo la capa de arriba.', 'Repite el ciclo hasta que el ' + Yc + ' de esa esquina mire arriba. El cubo se verá desordenado: es normal.', 'Entre esquina y esquina gira SOLO la capa de arriba. No gires el cubo entero ni muevas nada más.', 'Al terminar la cuarta esquina, un último giro alinea las capas y el cubo queda resuelto.'], check: 'Las 4 esquinas tienen el ' + Yc + ' arriba y, tras el giro final, el cubo está resuelto.', goal: 'Gira cada esquina sobre sí misma hasta que su ' + Yc + ' mire arriba. Al terminar, el cubo queda resuelto.', tip: 'Las capas de abajo se desordenan mientras lo haces. No pasa nada: se recomponen al terminar la última esquina.', algs: [['Orientar esquina', "R' D' R D", 'Repítelo hasta que el ' + Yc + ' mire arriba; luego gira solo U.']] }
     ];
   }
+  var STAGE_FULL = { 1: 'Cruz blanca', 2: 'Esquinas de la primera capa', 3: 'Capa del medio', 4: 'Cruz de arriba', 5: 'Aristas de arriba', 6: 'Esquinas de arriba: su sitio', 7: 'Esquinas de arriba: su giro' };
+  var STAGE_KIND = {
+    1: { tag: 'Intuitivo', cls: 'int', line: 'Aquí no hay nada que memorizar: se razona con lo que ves.' },
+    2: { tag: 'Entender', cls: 'und', line: 'Una receta corta que se deduce. Si la entiendes, la reconstruyes sola.' },
+    3: { tag: 'Entender', cls: 'und', line: 'Se deduce: una mitad abre el hueco y la otra mete la arista.' },
+    4: { tag: 'Memorizar', cls: 'mem', line: 'Este hay que aprenderlo de memoria. Repítelo hasta hacerlo sin mirar.' },
+    5: { tag: 'Memorizar', cls: 'mem', line: 'Este hay que aprenderlo de memoria. Repítelo hasta hacerlo sin mirar.' },
+    6: { tag: 'Memorizar', cls: 'mem', line: 'Este hay que aprenderlo de memoria. Repítelo hasta hacerlo sin mirar.' },
+    7: { tag: 'Entender', cls: 'und', line: 'Es un ciclo corto que se repite. Entiende qué hace y no lo memorices.' }
+  };
+  var STAGE_MEMO = {
+    2: 'Entenderlo: la esquina se sube a su hueco apoyándose en la arista de la cruz, o con el ciclo R\' D\' R D, que la sube y la va girando.',
+    3: 'Entenderlo: la primera mitad abre el hueco y la segunda mete la arista. El de la izquierda es el espejo del de la derecha.',
+    4: 'Memorizarlo: F · (R U R\' U\') · F\'. El cuarteto del medio es lo que mueve las piezas; F y F\' lo envuelven.',
+    5: 'Memorizarlo en dos mitades de 4 giros. La segunda es casi igual que la primera: solo cambia un U\' por U2.',
+    6: 'Memorizarlo en dos mitades de 4 giros. La segunda es la primera con los giros de R y de L al revés.',
+    7: 'Entenderlo: R\' D\' R D gira una esquina sobre sí misma. Se repite hasta que el color de arriba mire arriba.'
+  };
+  var STAGE_CHUNKS = { 2: [4], 3: [4, 4], 4: [1, 4, 1], 5: [4, 4], 6: [4, 4], 7: [4] };
+  function algChunks(alg, n) {
+    var t = alg.split(' '), sizes = STAGE_CHUNKS[n] || [t.length], out = [], i = 0;
+    sizes.forEach(function (k) { out.push(t.slice(i, i + k).join(' ')); i += k; });
+    return h('span', { class: 'chunks' }, out.map(function (c) { return h('code', { text: c }); }));
+  }
+  function splitLead(text) {
+    var m = /^(.{20,}?[.!?])\s+(.+)$/.exec(text || '');
+    return m ? { lead: m[1], rest: m[2] } : { lead: text || '', rest: '' };
+  }
   function algChips(alg) { return h('code', { text: alg }); }
 
   function buildLearn() {
     var res = A.result, lessons = res.lessons, stages = stagesInfo();
     var L = { li: 0, mi: 0, busy: false, playing: false, speed: 1, auto: false, revealed: {}, why: {}, allOpen: false, state: lessons.length ? lessons[0].before.slice() : res.finalState.slice() };
-    var stageTabs = h('div', { class: 'stage-tabs', role: 'tablist' });
+    var stageTabs = h('nav', { class: 'stepper', 'aria-label': 'Pasos' });
     var prog = h('i'), progBar = h('div', { class: 'progress' }, prog);
     var scene = h('div', { class: 'scene', style: '--S:' + (window.innerWidth < 400 ? 52 : 62) + 'px' });
     var caption = h('div', { class: 'caption' });
@@ -643,7 +671,10 @@
         return h('div', { class: 'alg' }, h('b', { text: s.n + '. ' + s.short }), h('span', { class: 'muted', text: s.goal }),
           s.algs.map(function (a) { return h('div', null, h('span', { class: 'small', text: a[0] + ': ' }), algChips(a[1])); }));
       })));
-    var learnWrap = [stageTabs, progBar, stage, lessonBox, stageBox, opts, notation, cheat, controls];
+    var moreBody = h('div', { class: 'body' });
+    var more = h('details', { class: 'more' }, h('summary', { text: 'Ayuda y ajustes' }), moreBody);
+    more.addEventListener('toggle', function () { L.moreOpen = more.open; });
+    var learnWrap = [stageTabs, stageBox, stage, lessonBox, more, controls];
     learnWrap.forEach(function (e) { app.appendChild(e); });
 
     /* --- lógica --- */
@@ -653,18 +684,27 @@
     var TOTAL = totalMoves();
     function buildTabs() {
       clear(stageTabs);
-      var cur = lessons[L.li] ? lessons[L.li].stage : 8;
+      var cur = lessons[L.li] ? lessons[L.li].stage : 8, kind = STAGE_KIND[cur];
+      stageTabs.appendChild(h('div', { class: 'st-top' },
+        h('span', { class: 'st-num', text: cur <= 7 ? 'Paso ' + cur + ' de 7' : 'Terminado' }),
+        kind ? h('span', { class: 'tag ' + kind.cls, text: kind.tag }) : null));
+      stageTabs.appendChild(h('div', { class: 'st-name', text: cur <= 7 ? STAGE_FULL[cur] : '¡Cubo resuelto!' }));
+      var bar = h('div', { class: 'st-bar' });
       stages.forEach(function (s) {
         var first = lessons.findIndex(function (l) { return l.stage === s.n; });
-        if (first < 0) return;
-        stageTabs.appendChild(h('button', { class: s.n === cur ? 'on' : (s.n < cur ? 'done' : ''), role: 'tab', 'aria-selected': s.n === cur ? 'true' : 'false', onclick: function () { stop(); gotoLesson(first); } }, s.n + ' · ' + s.short));
+        var cls = s.n === cur ? 'cur' : (s.n < cur ? 'done' : '');
+        var b = h('button', { type: 'button', class: cls, 'aria-label': 'Ir al paso ' + s.n + ': ' + STAGE_FULL[s.n], 'aria-current': s.n === cur ? 'step' : 'false', onclick: function () { if (first >= 0) { stop(); gotoLesson(first); } } });
+        if (first < 0) { b.disabled = true; b.classList.add('done'); }
+        bar.appendChild(b);
       });
+      stageTabs.appendChild(bar);
     }
     function setCaption(tok) { caption.textContent = tok ? tok + ' · ' + (MOVE_ES[tok] || '') : ''; }
     function renderCube() { var l = lessons[L.li]; cube.setState(L.state, l ? l.focus : []); }
     function renderLesson() {
       var l = lessons[L.li];
-      clear(lessonBox); clear(stageBox);
+      clear(lessonBox); clear(stageBox); stageBox.className = 'card'; clear(moreBody);
+      if (L.moreOpen) more.setAttribute('open', ''); else more.removeAttribute('open');
       prog.style.width = (TOTAL ? 100 * doneMoves() / TOTAL : 100) + '%';
       if (!l) {
         buildTabs();
@@ -683,9 +723,13 @@
       var si = lessons.filter(function (x) { return x.stage === l.stage; }), pos = si.indexOf(l) + 1;
       var open = L.textOpen !== false;
       lessonBox.appendChild(h('button', { class: 'lhead', type: 'button', 'aria-expanded': String(open), 'aria-label': open ? 'Ocultar la descripción de la lección' : 'Mostrar la descripción de la lección', onclick: function () { L.textOpen = !open; renderLesson(); } },
-        h('span', { class: 'ltxt' }, h('span', { class: 'kicker', text: 'Paso ' + l.stage + ' de 7 · lección ' + pos + ' de ' + si.length }), h('span', { class: 'ltitle', text: l.title })),
+        h('span', { class: 'ltxt' }, h('span', { class: 'kicker', text: 'Lección ' + pos + ' de ' + si.length }), h('span', { class: 'ltitle', text: l.title })),
         h('span', { class: 'chev', text: open ? '▲' : '▼' })));
-      if (open) lessonBox.appendChild(h('p', { text: l.text }));
+      if (open) {
+        var sp = splitLead(l.text);
+        lessonBox.appendChild(h('p', { class: 'lead', text: sp.lead }));
+        if (sp.rest) lessonBox.appendChild(h('details', { class: 'moredet' }, h('summary', { text: 'Más detalle' }), h('p', { text: sp.rest })));
+      }
       var hidden = L.auto && !L.revealed[L.li] && l.moves.length;
       if (hidden) {
         lessonBox.appendChild(h('p', { class: 'muted', text: 'Prueba a hacerlo con tu cubo antes de mirar. Las piezas que importan brillan en el cubo 3D.' }));
@@ -701,7 +745,7 @@
           coach.appendChild(h('div', { class: 'now' }, h('span', { class: 'bigmove', text: tok }), h('span', { class: 'howmove', text: moveHow(tok) })));
           if (inb + 1 < cg.g.moves.length) coach.appendChild(h('div', { class: 'muted small', text: 'Después: ' + cg.g.moves[inb + 1] }));
           else if (cg.g.moves.length > 1) coach.appendChild(h('div', { class: 'muted small', text: 'Es el último movimiento de este bloque.' }));
-          if (inb === 0 && bi > 0) coach.appendChild(h('div', { class: 'tipline', text: 'Antes de seguir, compara tu cubo con el 3D: deben ser iguales.' }));
+          if (inb === 0 && bi > 0) coach.appendChild(h('div', { class: 'tipline', text: 'Compara con el 3D antes de seguir.' }));
           if (cg.g.why && inb === 0) coach.appendChild(h('div', { class: 'why', text: cg.g.why }));
           coach.appendChild(h('div', { class: 'row' },
             h('button', { class: 'btn primary grow big', onclick: function () { stop(); stepFwd(); } }, 'Hacer este movimiento'),
@@ -717,8 +761,8 @@
         }
         lessonBox.appendChild(coach);
         // por qué y cómo
-        var wk = l.stage, wOpen = L.why[wk] === undefined ? (first && L.mi === 0) : L.why[wk];
-        var whyBox = h('details', { class: 'whybox' }, h('summary', { text: '¿Por qué lo hacemos así y cómo lo consigo?' }),
+        var wk = l.stage, wOpen = L.why[wk] === undefined ? false : L.why[wk];
+        var whyBox = h('details', { class: 'whybox' }, h('summary', { text: 'Entender el porqué' }),
           h('div', { class: 'body' },
             h('div', null, h('b', { text: 'Por qué: ' }), s.why),
             h('div', null, h('b', { text: 'Cómo lo consigues:' }), h('ul', null, s.how.map(function (x) { return h('li', { text: x }); }))),
@@ -740,19 +784,23 @@
         var allBox = h('details', { class: 'whybox' }, h('summary', { text: 'Ver todos los movimientos de esta lección' }), h('div', { class: 'body' }, groups));
         if (L.allOpen) allBox.setAttribute('open', '');
         allBox.addEventListener('toggle', function () { L.allOpen = allBox.open; });
-        lessonBox.appendChild(allBox);
+        moreBody.appendChild(allBox);
       } else {
         lessonBox.appendChild(h('p', { class: 'muted', text: 'En esta lección no hay movimientos: es solo para que veas lo que ya tienes bien.' }));
       }
       var lvl = A.levels[l.stage] !== false;
-      lessonBox.appendChild(h('div', { class: 'levelrow' },
+      moreBody.appendChild(h('div', { class: 'levelrow' },
         h('span', { class: 'muted small', text: 'Nivel de este paso: ' + (lvl ? 'para aprender' : 'rápido') }),
         h('button', { class: 'btn small', type: 'button', onclick: function () { setLevel(l.stage, !lvl); } }, lvl ? 'Ya lo domino: método más rápido' : 'Volver al método para aprender')));
+      moreBody.appendChild(opts); moreBody.appendChild(notation); moreBody.appendChild(cheat);
       if (first && s) {
-        stageBox.appendChild(h('h3', { text: 'Paso ' + s.n + ': ' + s.short }));
-        stageBox.appendChild(h('p', { text: s.goal }));
-        stageBox.appendChild(h('p', { class: 'muted', text: s.tip }));
-        s.algs.forEach(function (a) { stageBox.appendChild(h('div', { class: 'alg' }, h('span', { class: 'small', text: a[0] }), algChips(a[1]), a[2] ? h('span', { class: 'muted small', text: a[2] }) : null)); });
+        var kd = STAGE_KIND[s.n];
+        stageBox.className = 'card intro ' + kd.cls;
+        stageBox.appendChild(h('div', { class: 'ihead' }, h('span', { class: 'small kline', text: kd.line })));
+        stageBox.appendChild(h('p', { class: 'goal', text: s.goal }));
+        if (STAGE_MEMO[s.n]) stageBox.appendChild(h('p', { class: 'idea', text: STAGE_MEMO[s.n] }));
+        else stageBox.appendChild(h('p', { class: 'idea', text: s.tip }));
+        s.algs.forEach(function (a) { stageBox.appendChild(h('div', { class: 'alg' }, h('span', { class: 'small', text: a[0] }), algChunks(a[1], s.n), a[2] ? h('span', { class: 'muted small', text: a[2] }) : null)); });
       } else stageBox.classList.add('hidden');
       if (first && s) stageBox.classList.remove('hidden');
       setCaption(l.moves[L.mi] || '');
