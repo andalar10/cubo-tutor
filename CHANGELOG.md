@@ -84,4 +84,5 @@ Ejecutar tras cada cambio relevante:
 ## 2.1 — 2026-12-19
 - Esquinas de la 1ª capa (modo aprender): antes de bajar la arista de la cruz, la esquina se casa con el centro de la cara que se va a girar y se guarda lejos de ella. Orden fijo: casa, guárdala, baja la arista, mete la esquina, sube la cruz (a veces con giros de más, a propósito). Sigue resolviendo el 100% de los casos.
 - "Casa" y "Guárdala" usan siempre giros de un cuarto de vuelta (nunca D2): se casa con un giro y se guarda con el contrario.
+- "Casa la esquina" ahora casa de verdad: el color de la esquina que coincide con el centro queda mirando a ese centro (por ejemplo, naranja con naranja). Se elige la cara que lo permite y, entre esas, la que evita medias vueltas en casar y guardar cuando se puede.
 
