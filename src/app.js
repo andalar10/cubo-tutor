@@ -380,10 +380,10 @@
     function drawMethod() {
       mBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(A.learnMode === b._v)); });
       methodNote.textContent = A.learnMode
-        ? 'Cruz en tres tiempos, como se enseña: bajar el blanco, casar el color con su centro y subirla. Más giros, pero se entiende y se aprende más seguro.'
-        : 'Cruz con el menor número de giros posible. Más rápido, pero no se ve tan claro por qué se hace cada giro.';
+        ? 'Cruz en tres tiempos (bajar el blanco, casar el color con su centro y subirla). Después, cada algoritmo se parte en bloques con su porqué, y las repeticiones se hacen ciclo a ciclo diciéndote qué debes ver.'
+        : 'Cruz con el menor número de giros posible y los algoritmos de una vez. Más rápido, pero se explica menos.';
     }
-    var methodBox = h('div', { class: 'method' }, h('div', { class: 'muted small', text: 'Método para la cruz' }), h('div', { class: 'segs' }, mBtns), methodNote);
+    var methodBox = h('div', { class: 'method' }, h('div', { class: 'muted small', text: 'Método de enseñanza' }), h('div', { class: 'segs' }, mBtns), methodNote);
     drawMethod();
     var order = [0, 2, 1, 5, 4, 3];
 

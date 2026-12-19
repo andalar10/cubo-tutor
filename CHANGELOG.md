@@ -54,3 +54,12 @@ Ejecutar tras cada cambio relevante:
 - "Camino corto" conserva el método anterior (el más corto posible).
 - Comprobaciones nuevas: `node test/learn.test.js 3000` (la cruz se completa, blanco abajo y cruz recuperada antes de casar y subir, máx. 6 giros por arista). Funciones clave añadidas: `stage1Learn`, `learnPath`, `learnTable`. `e2e_coach.py` salta lecciones informativas sin movimientos.
 
+## 1.6 — 2026-12-19
+- El "modo para aprender" se extiende a todos los pasos (mismos movimientos que el camino corto, pero explicados por bloques):
+  - Esquinas de la 1ª capa y último paso (orientar esquinas): cada repetición de R' D' R D es un bloque "Ciclo k de n", con lo que debes ver al acabar cada uno y por qué se repite n veces según cómo mira el blanco.
+  - Capa del medio: el algoritmo se parte en "abre el hueco" y "mete la arista", y se explica por qué va a la derecha o a la izquierda.
+  - Cruz de arriba: F, movimiento del medio y F', con la forma que debe salir (punto → L → raya → cruz).
+  - Aristas y esquinas de arriba: dos mitades, indicando qué pieza se queda quieta.
+- El selector de la pantalla de revisión pasa a llamarse "Método de enseñanza" y afecta a todos los pasos.
+- Comprobaciones nuevas: `node test/learn2.test.js 1500`; `LEARN=1 node test/solver.test.js 1500` resuelve todo en modo aprender.
+

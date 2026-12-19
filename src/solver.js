@@ -265,6 +265,7 @@
     this.state = state.slice();
     this.names = names || NAMES_DEFAULT;
     this.lessons = [];
+    this.learn = false;
   }
   Session.prototype.nm = function (c) { return this.names[c] || c; };
   Session.prototype.add = function (stage, title, text, groups, focus) {
@@ -458,6 +459,19 @@
     }
   }
 
+
+  /* ============ modo aprender en los pasos 2-7: mismos movimientos, divididos en bloques con su porqué */
+  var FACE_HACIA = { F: 'hacia delante', B: 'hacia detrás', R: 'hacia la derecha', L: 'hacia la izquierda', U: 'hacia arriba', D: 'hacia abajo' };
+  function cornerSticker(st, p, col) {            // cara hacia la que mira el color col de la esquina en la posición p
+    var f = CORNERS_F[p];
+    for (var i = 0; i < 3; i++) if (st[f[i]] === col) return faceOf(f[i]);
+    return null;
+  }
+  function splitAlg(alg, sizes) {                  // parte un algoritmo en trozos de esos tamaños
+    var t = parseAlg(alg), out = [], i = 0;
+    sizes.forEach(function (n) { out.push(t.slice(i, i + n)); i += n; });
+    return out;
+  }
   /* ===================================================== PASO 2: esquinas 1ª capa */
   function stage2(S) {
     var W = cen(S.state, 'U'), guard = 0;
@@ -488,9 +502,21 @@
       D_OPTS.forEach(function (o) { if (!opt && findCorner(applyAlg(sim, o), colors) === 4) opt = o; });
       if (!opt) throw new Error('stage2: no alinea D');
       if (opt.length) { groups.push({ label: 'Gira la capa de abajo: la esquina justo debajo de su hueco', alg: opt }); sim = applyAlg(sim, opt); }
-      var reps = [], n = 0;
-      while (!cornerSolved(sim, 0) && n < 6) { reps = reps.concat(parseAlg(ALG.cornerIn)); sim = applyAlg(sim, ALG.cornerIn); n++; }
+      var reps = [], n = 0, simL = sim.slice(), cyc = [];
+      while (!cornerSolved(sim, 0) && n < 6) { reps = reps.concat(parseAlg(ALG.cornerIn)); sim = applyAlg(sim, ALG.cornerIn); n++; cyc.push(sim); }
       if (!cornerSolved(sim, 0)) throw new Error('stage2: no resuelve');
+      if (S.learn) {
+        var w0 = cornerSticker(simL, 4, W);
+        var intro2 = 'Mira la esquina bajo su hueco: el ' + S.nm(W) + ' mira ' + FACE_HACIA[w0] + '. Eso decide cuántas veces hay que repetir (aquí ' + n + '). Cada ciclo es R\' D\' R D y lo importante es no parar a mitad: la esquina sube, vuelve a bajar y gira un poco cada vez.';
+        cyc.forEach(function (stc, k) {
+          var last = k === cyc.length - 1, pp = findCorner(stc, colors), wf = cornerSticker(stc, pp, W);
+          groups.push({
+            label: 'Ciclo ' + (k + 1) + ' de ' + n + ": R' D' R D",
+            alg: parseAlg(ALG.cornerIn),
+            why: (k === 0 ? intro2 + ' ' : '') + (last ? 'Al acabar, la esquina está en su hueco con el ' + S.nm(W) + ' arriba. Comprueba que los otros dos colores coinciden con los centros de los lados.' : 'Tras este ciclo la esquina está en ' + whereES(CORNER_NAMES[pp]) + ' con el ' + S.nm(W) + ' mirando ' + FACE_HACIA[wf] + '. Aún no está arriba: haz otro ciclo sin cambiar nada.')
+          });
+        });
+      } else
       groups.push({ label: 'Repite R\' D\' R D ' + n + (n === 1 ? ' vez' : ' veces') + ' hasta que quede bien', alg: reps, why: 'Este ciclo de 4 movimientos sube la esquina a su hueco y la va girando. Por el camino mueve otras piezas, pero las devuelve. No te pares a mitad: repítelo hasta que el color de arriba esté bien (1, 3 o 5 veces según cómo estuviera).' });
       S.add(2, 'Esquina ' + nmc, text, groups, [colors]);
     }
@@ -537,6 +563,11 @@
       var f2 = EDGES_F[5], dcol = sim[f2[0]];
       var alg, dir;
       if (dcol === cen(sim, 'R')) { alg = ALG.midRight; dir = 'derecha'; } else if (dcol === cen(sim, 'L')) { alg = ALG.midLeft; dir = 'izquierda'; } else throw new Error('stage3: lado');
+      if (S.learn) {
+        var hs = splitAlg(alg, [4, 4]), sd = dir === 'derecha' ? ['R', 'F'] : ['L', 'F'];
+        groups.push({ label: 'Abre el hueco de la ' + dir + ' (' + hs[0].join(' ') + ')', alg: hs[0], why: 'El color de abajo de la arista (' + S.nm(dcol) + ') es el del centro de la ' + dir + ': por eso va a la ' + dir + '. Esta primera mitad aparta lo que haya en el hueco para que la arista pueda entrar. La capa de abajo se mueve, pero las dos primeras capas buenas no se rompen.' });
+        groups.push({ label: 'Mete la arista en su hueco (' + hs[1].join(' ') + ')', alg: hs[1], why: 'La segunda mitad empuja la arista hacia su hueco, entre ' + S.nm(colors[0]) + ' y ' + S.nm(colors[1]) + '. Al acabar, sus dos colores coinciden con los centros de las dos caras.' });
+      } else
       groups.push({ label: 'Mándala hacia la ' + dir, alg: alg, why: 'Mete la arista en su hueco de la capa del medio, hacia la ' + dir + '. Los primeros giros abren sitio y los últimos lo cierran, sin deshacer la primera capa.' + (dir === 'derecha' ? '' : ' Es el espejo del de la derecha.') });
       sim = applyAlg(sim, alg);
       if (!edgeSolved(sim, 8) && !edgeSolved(sim, 9)) throw new Error('stage3: no resuelve');
@@ -570,6 +601,13 @@
       var text = 'En la cara ' + S.nm(Y) + ' ves ' + shape + '. ' + (cls === 0 ? 'No importa cómo la mires: aplica el algoritmo.' : 'Gira la capa de arriba hasta que las aristas de color ' + S.nm(Y) + ' queden en ' + where.join(' y ') + ' (' + (best.o.length ? 'es el primer movimiento de abajo' : 'ya está así') + ') y aplica el algoritmo.');
       var groups = [];
       if (best.o.length) groups.push({ label: 'Gira la capa de arriba para colocar la ' + (cls === 1 ? 'L' : 'raya'), alg: best.o });
+      if (S.learn) {
+        var nextShape = cls === 0 ? 'una L' : cls === 1 ? 'una raya' : 'la cruz completa';
+        var c4 = splitAlg(ALG.yellowCross, [1, 4, 1]);
+        groups.push({ label: 'Pon la cara de delante como apoyo (F)', alg: c4[0], why: 'Hoy ves ' + shape + '. Con este algoritmo la forma va creciendo: punto → L → raya → cruz. Ahora mismo tras aplicarlo debería salir ' + nextShape + '. F gira la cara de delante para que el movimiento del medio trabaje sobre las aristas de la capa de arriba.' });
+        groups.push({ label: "Movimiento del medio (R U R' U')", alg: c4[1], why: 'Es el movimiento que mueve las piezas de arriba. En este punto el cubo se ve algo desordenado en la capa de arriba: es normal.' });
+        groups.push({ label: 'Cierra la cara de delante (F\')', alg: c4[2], why: 'F\' devuelve la cara de delante a su sitio. Comprueba arriba: ahora debes ver ' + nextShape + (cls === 2 ? '' : '. Si aún no es la cruz, vuelve a mirar la forma y repite') + '. Las dos primeras capas siguen intactas.' });
+      } else
       groups.push({ label: 'Algoritmo de la cruz', alg: ALG.yellowCross, why: 'Cada vez que lo haces aparecen más piezas de color arriba: punto → L → raya → cruz. No toca las dos primeras capas.' });
       S.add(4, 'Cruz de la última capa', text, groups, []);
     }
@@ -625,6 +663,13 @@
         'Todavía no coinciden las 4. ') +
         (m5.length ? 'Gira la capa de arriba hasta que coincidan las de ' + m5.join(' y ') + (pre.length ? ' (es el primer movimiento de abajo)' : ' (ya está así)') + ' y aplica el algoritmo.' : 'Aplica el algoritmo.');
       if (pre.length) groups.push({ label: 'Gira la capa de arriba para colocar bien las aristas', alg: pre });
+      if (S.learn) {
+        var a5 = applyAlg(after5, ALG.yellowEdges), quiet = '';
+        for (var e5 = 0; e5 < 4; e5++) { var f5 = EDGES_F[e5]; if (after5[f5[0]] === a5[f5[0]] && after5[f5[1]] === a5[f5[1]]) quiet = ['la derecha', 'delante', 'la izquierda', 'detrás'][e5]; }
+        var h5 = splitAlg(ALG.yellowEdges, [4, 4]);
+        groups.push({ label: 'Primera mitad (' + h5[0].join(' ') + ')', alg: h5[0], why: 'Este algoritmo cambia de sitio tres aristas de arriba y deja una quieta' + (quiet ? ' (la de ' + quiet + ')' : '') + '. Si ya tienes alguna arista bien alineada, déjala en esa posición antes de empezar. A mitad se ve desorden: sigue.' });
+        groups.push({ label: 'Segunda mitad (' + h5[1].join(' ') + ')', alg: h5[1], why: 'Termina el cambio de tres aristas. Después gira la capa de arriba, si hace falta, y comprueba cuántas aristas coinciden con el color de su centro. No deshace las dos primeras capas.' });
+      } else
       groups.push({ label: 'Algoritmo de las aristas', alg: ALG.yellowEdges, why: 'Cambia de sitio tres aristas de arriba y deja una quieta. No deshace las dos primeras capas.' });
       S.add(5, 'Aristas de arriba en su sitio', text, groups, []);
     });
@@ -666,6 +711,11 @@
         n === 1 ? 'Una esquina ya está en su sitio. ' + (pre.length ? 'Gira el cubo (primer movimiento de abajo) para que esa esquina quede arriba, ' + okPos + ', y aplica el algoritmo: las otras tres rotan hasta quedar bien.' : 'Déjala arriba, ' + okPos + ', y aplica el algoritmo: las otras tres rotan hasta quedar bien.') :
           'Repite el algoritmo para terminar de colocar las esquinas.';
       if (pre.length) groups.push({ label: 'Gira el cubo para poner la esquina buena en su posición', alg: pre });
+      if (S.learn) {
+        var h6 = splitAlg(ALG.yellowCorners, [4, 4]);
+        groups.push({ label: 'Primera mitad (' + h6[0].join(' ') + ')', alg: h6[0], why: 'Aquí solo importa el sitio de cada esquina, no su orientación: una esquina está bien si sus 3 colores son los de los 3 centros que la rodean.' + (n === 1 ? ' La esquina buena debe estar arriba, ' + (okPos || 'delante-derecha') + ': es la que no se mueve.' : '') + ' Este algoritmo rota 3 esquinas de arriba y deja una fija, sin tocar las aristas.' });
+        groups.push({ label: 'Segunda mitad (' + h6[1].join(' ') + ')', alg: h6[1], why: 'Completa la rotación de las tres esquinas. Al terminar mira cuántas esquinas están en su sitio: si son las 4, pasas al último paso; si no, repite desde la posición indicada.' });
+      } else
       groups.push({ label: 'Algoritmo de las esquinas', alg: ALG.yellowCorners, why: 'Rota 3 esquinas de arriba dejando una fija y sin tocar las aristas.' });
       S.add(6, 'Esquinas de arriba en su sitio', text, groups, []);
     });
@@ -679,10 +729,21 @@
     var sim = S.state.slice();
     var intro = 'Último paso. Lleva una esquina sin orientar a la posición arriba-delante-derecha (usando solo la capa de arriba) y repite R\' D\' R D hasta que su ' + S.nm(Y) + ' mire arriba. Después gira solo la capa de arriba (U) para traer la siguiente. IMPORTANTE: mientras lo haces las dos capas de abajo parecerán desordenadas; es normal y se arreglan solas al terminar.';
     for (i = 0; i < 4; i++) {
-      var reps = [], n = 0;
-      while (sim[8] !== Y && n < 6) { reps = reps.concat(parseAlg(ALG.yellowTwist)); sim = applyAlg(sim, ALG.yellowTwist); n++; }
+      var reps = [], n = 0, cyc7 = [];
+      while (sim[8] !== Y && n < 6) { reps = reps.concat(parseAlg(ALG.yellowTwist)); sim = applyAlg(sim, ALG.yellowTwist); n++; cyc7.push(sim); }
       if (sim[8] !== Y) throw new Error('stage7: no orienta');
       var g = [];
+      if (n && S.learn) {
+        cyc7.forEach(function (stc, k) {
+          var last = k === cyc7.length - 1;
+          g.push({
+            label: 'Ciclo ' + (k + 1) + ' de ' + n + ": R' D' R D",
+            alg: parseAlg(ALG.yellowTwist),
+            why: (k === 0 ? 'Esta esquina gira sobre sí misma con cada ciclo, hasta que su ' + S.nm(Y) + ' mire arriba (aquí ' + n + (n === 1 ? ' vez' : ' veces') + '). No cambies de esquina hasta terminarla; las capas de abajo parecerán desordenadas y es normal. ' : '') +
+              (last ? 'Su ' + S.nm(Y) + ' ya mira arriba. Esta esquina está lista.' : 'Arriba, en esa esquina, todavía no ves el ' + S.nm(Y) + ': haz otro ciclo.')
+          });
+        });
+      } else
       if (n) g.push({ label: 'Repite R\' D\' R D ' + n + (n === 1 ? ' vez' : ' veces') + ' hasta que el ' + S.nm(Y) + ' mire arriba', alg: reps, why: 'Gira esta esquina sobre sí misma; no cambies de esquina hasta terminarla.' });
       g.push({ label: 'Gira solo la capa de arriba para traer la siguiente esquina', alg: ['U'] });
       sim = applyAlg(sim, 'U');
@@ -707,7 +768,7 @@
     opts = opts || {};
     var v = validate(state);
     if (!v.ok) return { ok: false, errors: v.errors };
-    var S = new Session(state, opts.names || NAMES_DEFAULT);
+    var S = new Session(state, opts.names || NAMES_DEFAULT); S.learn = !!opts.learn;
     try {
       if (!isSolved(state)) {
         (opts.learn ? stage1Learn : stage1)(S); stage2(S); stage3(S); stage4(S); stage5(S); stage6(S); stage7(S);

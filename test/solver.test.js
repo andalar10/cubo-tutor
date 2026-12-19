@@ -75,7 +75,7 @@ function ok(name, cond) { if (!cond) { fails++; console.log('FAIL ' + name); } e
   var t0 = Date.now(), maxMoves = 0, sumMoves = 0, bad = 0, firstBad = null, i;
   for (i = 0; i < N; i++) {
     var sc = S.scramble(25 + (i % 10));
-    var res = S.solve(sc.state);
+    var res = S.solve(sc.state, { learn: !!process.env.LEARN });
     if (!res.ok) { bad++; if (!firstBad) firstBad = { scramble: sc.alg.join(' '), err: res.errors }; continue; }
     // reproducir lecciones desde cero y comprobar que acaba resuelto
     var st = sc.state;
