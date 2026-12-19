@@ -332,6 +332,132 @@
     }
   }
 
+  /* ====================== PASO 1 (modo aprender): blanco abajo, casar con el centro, subir */
+  // Tablas: distancia (en giros) hasta "arista objetivo abajo con el blanco hacia abajo" sin romper las ya colocadas.
+  var D_WHITE_LOCS = [];
+  EF.forEach(function (f, l) { if (f >= 27 && f < 36) D_WHITE_LOCS.push(l); });
+  var learnTables = {};
+  function learnTable(homes) {
+    var key = homes.join(',');
+    if (learnTables[key]) return learnTables[key];
+    var k = homes.length + 1, size = Math.pow(24, k), dist = new Int8Array(size).fill(-1);
+    function enc(a) { var v = 0; for (var j = k - 1; j >= 0; j--) v = v * 24 + a[j]; return v; }
+    var q = new Int32Array(size), head = 0, tail = 0, a = new Array(k);
+    D_WHITE_LOCS.forEach(function (d) { var v = enc([d].concat(homes.map(function (x) { return 2 * x; }))); dist[v] = 0; q[tail++] = v; });
+    while (head < tail) {
+      var v = q[head++], w = v, j;
+      for (j = 0; j < k; j++) { a[j] = w % 24; w = (w / 24) | 0; }
+      for (var m = 0; m < 18; m++) {
+        var t = EMT_LIST[m], e = 0;
+        for (j = k - 1; j >= 0; j--) e = e * 24 + t[a[j]];
+        if (dist[e] < 0) { dist[e] = dist[v] + 1; q[tail++] = e; }
+      }
+    }
+    return (learnTables[key] = { dist: dist, enc: enc });
+  }
+  // Giros más cortos que dejan la arista abajo con el blanco hacia abajo y las ya colocadas en su sitio.
+  function learnPath(targetLoc, homes) {
+    var T = learnTable(homes), cur = [targetLoc].concat(homes.map(function (x) { return 2 * x; })), path = [];
+    var d = T.dist[T.enc(cur)];
+    if (d < 0) return null;
+    while (d > 0) {
+      var moved = false;
+      for (var m = 0; m < 18; m++) {
+        var nx = cur.map(function (l) { return EMT_LIST[m][l]; });
+        if (T.dist[T.enc(nx)] === d - 1) { path.push(MOVES18[m]); cur = nx; d--; moved = true; break; }
+      }
+      if (!moved) return null;
+    }
+    return path;
+  }
+  var DOWN_RING = ['F', 'R', 'B', 'L'];     // un giro D lleva delante -> derecha -> detrás -> izquierda
+  var FACE_ES_ART = { F: 'delante', B: 'detrás', R: 'la derecha', L: 'la izquierda', U: 'arriba', D: 'abajo' };
+
+  function stage1Learn(S) {
+    var st0 = S.state, W = cen(st0, 'U');
+    var HOMES = [1, 0, 3, 2], SIDE = { 1: 'F', 0: 'R', 3: 'B', 2: 'L' };
+    function sideColor(h) { return cen(st0, SIDE[h]); }
+    function locOf(state, h) {
+      var colors = [W, sideColor(h)], e = findEdge(state, colors);
+      return 2 * e + (state[EDGES_F[e][0]] === colors[0] ? 0 : 1);
+    }
+    var solved = HOMES.filter(function (h) { return locOf(st0, h) === 2 * h; });
+    var remaining = HOMES.filter(function (h) { return solved.indexOf(h) < 0; });
+    if (solved.length) {
+      var names = solved.map(function (h) { return S.nm(W) + '-' + S.nm(sideColor(h)); });
+      S.add(1, 'Aristas que ya están bien', 'Ya tienes bien colocada' + (solved.length > 1 ? 's las aristas ' : ' la arista ') + names.join(' y ') + '. Las respetaremos.', [], solved.map(function (h) { return [W, sideColor(h)]; }));
+    }
+    function plan(state, h) {
+      var C = sideColor(h), e = findEdge(state, [W, C]);
+      var wIdx = state[EDGES_F[e][0]] === W ? EDGES_F[e][0] : EDGES_F[e][1];
+      var path = learnPath(locOf(state, h), solved);
+      if (!path) throw new Error('sin plan para la cruz');
+      var s1 = applyAlg(state, path), e1 = findEdge(s1, [W, C]);
+      var cIdx = s1[EDGES_F[e1][0]] === C ? EDGES_F[e1][0] : EDGES_F[e1][1];
+      var from = FACES[(cIdx / 9) | 0], to = SIDE[h], k = (DOWN_RING.indexOf(to) - DOWN_RING.indexOf(from) + 4) % 4;
+      var match = [[], ['D'], ['D2'], ["D'"]][k];
+      return { h: h, C: C, e: e, wFace: FACES[(wIdx / 9) | 0], path: path, match: match, lift: [to + '2'], total: path.length + match.length + 1, from: from, to: to };
+    }
+    while (remaining.length) {
+      var best = null;
+      remaining.forEach(function (h) { var p = plan(S.state, h); if (!best || p.total < best.total) best = p; });
+      var C = best.C, nW = S.nm(W), nC = S.nm(C), name = EDGE_NAMES[best.e];
+      var wDir = best.wFace === 'U' ? 'hacia arriba' : best.wFace === 'D' ? 'hacia abajo' : 'hacia ' + FACE_ES_ART[best.wFace];
+      var layer = name[0] === 'U' ? 'arriba' : name[0] === 'D' ? 'abajo' : 'medio';
+      var extra;
+      if (!best.path.length) extra = 'El ' + nW + ' ya mira hacia abajo, así que empezamos directamente por casar el color con su centro.';
+      else if (layer === 'arriba') extra = best.wFace === 'U' ? 'Está arriba, pero en otro hueco: hay que bajarla y volver a subirla en su sitio.' : 'Está arriba, pero mal puesta: hay que bajarla y volver a subirla bien.';
+      else if (layer === 'medio') extra = 'Está en la capa del medio: primero hay que bajarla, cuidando de no romper la cruz.';
+      else extra = 'Está abajo, pero con el ' + nW + ' de lado: hay que darle la vuelta para que el ' + nW + ' mire hacia abajo.';
+      // grupos de la bajada: se explica qué hace cada giro (aparta, baja, recupera la cruz)
+      function joinEs(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]; }
+      function crossNames(hs) { return joinEs(hs.map(function (h2) { return nW + '-' + S.nm(sideColor(h2)); })); }
+      var downGroups = [], cur = S.state, prevBroken = [];
+      best.path.forEach(function (t) {
+        var nxt = applyMove(cur, t), moved = locOf(cur, best.h) !== locOf(nxt, best.h);
+        var brokenNow = solved.filter(function (h2) { return locOf(nxt, h2) !== 2 * h2; });
+        var newly = brokenNow.filter(function (h2) { return prevBroken.indexOf(h2) < 0; });
+        var role, label, why;
+        if (prevBroken.length && !brokenNow.length) {
+          role = 'restore'; label = 'Recupera la cruz';
+          why = 'Este giro deshace el que descolocó la cruz: ' + crossNames(prevBroken) + ' vuelve' + (prevBroken.length > 1 ? 'n' : '') + ' a su sitio, y la arista que bajamos se queda abajo con el ' + nW + ' hacia abajo.';
+        } else if (newly.length && moved) {
+          role = 'damage-move'; label = 'Baja la arista (la cruz se descoloca un momento)';
+          why = 'Para bajar la arista hay que girar esta cara, y arrastra consigo ' + crossNames(newly) + '. No pasa nada: más adelante la recuperamos.';
+        } else if (newly.length) {
+          role = 'damage-aside'; label = 'Aparta la cruz de en medio';
+          why = 'Giramos esta capa para quitar de en medio ' + crossNames(newly) + '. Se descolocan un momento, pero lo deshacemos después y vuelven a su sitio.';
+        } else if (prevBroken.length && moved) {
+          role = 'aside-edge'; label = 'Aparta la arista';
+          why = 'Giramos la capa de abajo para llevar la arista lejos de la zona que vamos a deshacer. Así el siguiente giro recupera la cruz sin llevársela con él.';
+        } else {
+          role = 'down'; label = 'Lleva el ' + nW + ' abajo';
+          why = prevBroken.length ? 'Con la cruz apartada, este giro baja la arista sin romper nada más.' : 'Estos giros bajan la arista sin tocar las que ya tienes arriba.';
+        }
+        var last = downGroups[downGroups.length - 1];
+        if (last && last.role === role) last.alg.push(t); else downGroups.push({ role: role, label: label, alg: [t], why: why });
+        cur = nxt; prevBroken = brokenNow;
+      });
+      var brokenAny = downGroups.some(function (g) { return g.role !== 'down'; });
+      var text = 'La arista ' + nW + '-' + nC + ' está en ' + whereES(name) + ', con el ' + nW + ' mirando ' + wDir + '. ' + extra + ' Plan en tres tiempos: 1) el ' + nW + ' abajo, 2) casar el ' + nC + ' con su centro, 3) subirla con medio giro.';
+      // por casualidad otra arista puede quedar colocada: se cuenta como ya hecha
+      var fin = applyAlg(S.state, best.path.concat(best.match, best.lift));
+      var extras = remaining.filter(function (h2) { return h2 !== best.h && locOf(fin, h2) === 2 * h2; });
+      if (extras.length) text += ' De regalo, ' + (extras.length > 1 ? 'las aristas ' : 'la arista ') + extras.map(function (h2) { return nW + '-' + S.nm(sideColor(h2)); }).join(' y ') + ' también ' + (extras.length > 1 ? 'quedan' : 'queda') + ' en su sitio.';
+      var matchWhy = best.match.length
+        ? 'Gira solo la capa de abajo hasta que el color ' + nC + ' de la arista quede justo debajo del centro ' + nC + '. Fíjate en el color del lado, no en el ' + nW + '.'
+        : '';
+      if (brokenAny) text = text.replace('Plan en tres tiempos:', 'Para bajarla hay que descolocar la cruz un momento y recuperarla. Plan en tres tiempos:');
+      S.add(1, 'Cruz: arista ' + nW + '-' + nC, text, downGroups.map(function (g) { return { label: g.label, alg: g.alg, why: g.why }; }).concat([
+        { label: 'Casa el ' + nC + ' con su centro', alg: best.match, why: matchWhy },
+        { label: 'Sube la arista a la cruz', alg: best.lift, why: 'Medio giro de la cara ' + nC + ' sube la arista a su sitio: el ' + nW + ' pasa de abajo a arriba. No rompe nada, porque el hueco de arriba de esa cara estaba libre (la arista que le tocaba ya había bajado).' }
+      ]), [[W, C]]);
+      solved.push(best.h);
+      extras.forEach(function (h2) { solved.push(h2); });
+      remaining = remaining.filter(function (h) { return h !== best.h && extras.indexOf(h) < 0; });
+    }
+  }
+
   /* ===================================================== PASO 2: esquinas 1ª capa */
   function stage2(S) {
     var W = cen(S.state, 'U'), guard = 0;
@@ -584,7 +710,7 @@
     var S = new Session(state, opts.names || NAMES_DEFAULT);
     try {
       if (!isSolved(state)) {
-        stage1(S); stage2(S); stage3(S); stage4(S); stage5(S); stage6(S); stage7(S);
+        (opts.learn ? stage1Learn : stage1)(S); stage2(S); stage3(S); stage4(S); stage5(S); stage6(S); stage7(S);
       }
     } catch (e) { return { ok: false, errors: [{ code: 'internal', message: String(e && e.message || e) }], partial: S.lessons }; }
     if (!isSolved(S.state)) return { ok: false, errors: [{ code: 'internal', message: 'no queda resuelto' }], partial: S.lessons };

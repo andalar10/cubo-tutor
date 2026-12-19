@@ -41,6 +41,7 @@
     cap: { idx: 0, samples: [null, null, null, null, null, null], img: null, zoom: 1, ox: 0, oy: 0, ready: false },
     active: null,
     fromPhotos: false,
+    learnMode: true,
     result: null
   };
   function dispColor(letter) { return STD[A.names[letter]] || '#888'; }
@@ -371,6 +372,19 @@
     var palette = h('div', { class: 'palette', role: 'group', 'aria-label': 'Colores para pintar' });
     var solveBtn = h('button', { class: 'btn primary grow', onclick: startLearn }, 'Resolver y enseñarme');
     var facesBox = h('div', { class: 'faces-edit' });
+    var methodNote = h('p', { class: 'muted small' });
+    var mBtns = [[true, 'Para aprender'], [false, 'Camino corto']].map(function (m) {
+      var b = h('button', { class: 'seg', type: 'button', 'aria-pressed': String(A.learnMode === m[0]), onclick: function () { A.learnMode = m[0]; drawMethod(); } }, m[1]);
+      b._v = m[0]; return b;
+    });
+    function drawMethod() {
+      mBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(A.learnMode === b._v)); });
+      methodNote.textContent = A.learnMode
+        ? 'Cruz en tres tiempos, como se enseña: bajar el blanco, casar el color con su centro y subirla. Más giros, pero se entiende y se aprende más seguro.'
+        : 'Cruz con el menor número de giros posible. Más rápido, pero no se ve tan claro por qué se hace cada giro.';
+    }
+    var methodBox = h('div', { class: 'method' }, h('div', { class: 'muted small', text: 'Método para la cruz' }), h('div', { class: 'segs' }, mBtns), methodNote);
+    drawMethod();
     var order = [0, 2, 1, 5, 4, 3];
 
     function refresh() {
@@ -423,12 +437,13 @@
           A.state = fix[0].state; drawFaces(); refresh();
         } }, 'Girar caras automáticamente'),
         h('button', { class: 'btn ghost', onclick: function () { go(A.fromPhotos ? 'capture' : 'intro'); } }, A.fromPhotos ? 'Volver a las fotos' : 'Inicio')),
+      methodBox,
       solveBtn));
     app.appendChild(palette);
     drawFaces(); refresh();
   }
   function startLearn() {
-    var res = CS.solve(A.state, { names: A.names });
+    var res = CS.solve(A.state, { names: A.names, learn: A.learnMode });
     if (!res.ok) { var box = document.querySelector('.status'); if (box) { box.className = 'status err'; box.textContent = 'No he podido resolver este cubo (' + (res.errors[0].message || res.errors[0].code) + '). Revisa los colores.'; } return; }
     A.result = res;
     go('learn');
@@ -544,7 +559,7 @@
   function stagesInfo() {
     var W = nm('U'), Yc = nm('D');
     return [
-      { n: 1, short: 'Cruz', why: 'La cruz fija los colores de los lados: cuando cada arista de ' + W + ' coincide con el centro de su lado, esa capa ya tiene referencia. Todo lo demás se construye apoyándose en ella.', how: ['Elige una arista con ' + W + ' y mira su otro color: ese color te dice a qué lado debe ir.', 'Piensa dónde está y adónde tiene que ir: su sitio es arriba, entre el centro ' + W + ' y el centro de ese color.', 'Los movimientos que te propongo la colocan sin estropear las que ya tienes. Si una arista buena se va un momento, es normal: vuelve.'], check: 'Arriba hay una cruz de ' + W + ' y el otro color de cada brazo coincide con el centro de su lado.', goal: 'Forma una cruz con las 4 aristas de color ' + W + ' alrededor del centro ' + W + '. El otro color de cada arista tiene que coincidir con el centro de su lado.', tip: 'Cubo con el centro ' + W + ' arriba. Aquí no hay algoritmo: se entiende mirando dónde está cada pieza.', algs: [] },
+      { n: 1, short: 'Cruz', why: 'La cruz fija los colores de los lados: cuando cada arista de ' + W + ' coincide con el centro de su lado, esa capa ya tiene referencia. Todo lo demás se construye apoyándose en ella.', how: A.learnMode ? ['Elige una arista con ' + W + ' y mira su otro color: ese color te dice a qué lado debe ir.', 'Primero llévala abajo con el ' + W + ' mirando hacia abajo. Si está en la capa del medio o ya arriba, giras una cara para bajarla, giras la capa de abajo para apartarla y deshaces el primer giro: así la cruz que ya tienes se recupera.', 'Después gira solo la capa de abajo hasta que el color de su lado quede justo debajo de su centro.', 'Por último da medio giro a esa cara: la arista sube a la cruz con el ' + W + ' arriba. No rompe nada porque su hueco estaba libre.'] : ['Elige una arista con ' + W + ' y mira su otro color: ese color te dice a qué lado debe ir.', 'Piensa dónde está y adónde tiene que ir: su sitio es arriba, entre el centro ' + W + ' y el centro de ese color.', 'Los movimientos que te propongo la colocan sin estropear las que ya tienes. Si una arista buena se va un momento, es normal: vuelve.'], check: 'Arriba hay una cruz de ' + W + ' y el otro color de cada brazo coincide con el centro de su lado.', goal: 'Forma una cruz con las 4 aristas de color ' + W + ' alrededor del centro ' + W + '. El otro color de cada arista tiene que coincidir con el centro de su lado.', tip: A.learnMode ? 'Cubo con el centro ' + W + ' arriba. Tres tiempos para cada arista: ' + W + ' abajo, casar con el centro, subir con medio giro.' : 'Cubo con el centro ' + W + ' arriba. Aquí no hay algoritmo: se entiende mirando dónde está cada pieza.', algs: [] },
       { n: 2, short: 'Esquinas 1ª capa', why: 'Cada esquina tiene 3 colores y un único hueco posible: el que queda entre los tres centros de sus colores. Al colocarlas tienes la primera capa terminada.', how: ['Busca una esquina con ' + W + ' y mira sus otros dos colores.', 'Su hueco es el rincón donde se juntan los centros de esos colores y el de ' + W + '.', 'Déjala justo debajo de su hueco, delante a la derecha (gira la capa de abajo o el cubo entero si hace falta).', 'Repite el ciclo de 4 movimientos sin parar hasta que el ' + W + ' mire arriba. Mientras lo haces, no te fijes en el resto del cubo: se recompone al final del ciclo.'], check: 'La esquina ha subido a su hueco con el ' + W + ' mirando arriba y sus otros colores iguales a los centros de los lados.', goal: 'Completa la primera capa: las 4 esquinas con ' + W + ' arriba, cada una en su hueco.', tip: 'Siempre se coloca la esquina justo debajo de su hueco, delante a la derecha, y se repite el mismo algoritmo.', algs: [['Subir la esquina', "R' D' R D", 'Repítelo hasta que el ' + W + ' mire arriba (1, 3 o 5 veces).']] },
       { n: 3, short: 'Capa media', why: 'La capa del medio solo tiene aristas, y ninguna lleva ' + Yc + '. Se llenan desde la capa de abajo: cada arista se desliza hacia el lado que le toca, y el algoritmo no deshace la primera capa.', how: ['Mira abajo y busca una arista que no tenga ' + Yc + '.', 'Gira la capa de abajo hasta que el color de su cara de delante coincida con el centro de delante.', 'Mira su otro color (el de abajo): si es el del centro de la derecha, usa el algoritmo de la derecha; si es el de la izquierda, el de la izquierda.', 'Si abajo no queda ninguna y la capa del medio sigue mal, hay una arista mal puesta: la app la saca primero con el mismo algoritmo.'], check: 'La arista está en la capa del medio y sus dos colores coinciden con los centros de las dos caras que toca.', goal: 'Coloca las 4 aristas de la capa del medio (las que no llevan ' + Yc + ').', tip: 'Mira abajo: busca una arista sin ' + Yc + ', alinea su color lateral con el centro y mándala a su lado.', algs: [['Arista a la derecha', "D' R' D R D F D' F'", ''], ['Arista a la izquierda', "D L D' L' D' F' D F", 'Es el espejo del de la derecha.']] },
       { n: 4, short: 'Cruz arriba', why: 'Con las dos primeras capas hechas solo queda la capa del ' + Yc + '. Se voltea el cubo para tenerla arriba. Se resuelve en cuatro tiempos: cruz, aristas, esquinas en su sitio y esquinas giradas. Cada uno respeta lo anterior.', how: ['Mira solo los ' + Yc + ' de arriba: punto (solo el centro), L (dos vecinas), raya (dos opuestas) o cruz.', 'La app te dice cuánto girar la capa de arriba para dejarlo en la posición que pide el algoritmo: una raya en horizontal, una L en el rincón de atrás a la izquierda.', 'Aplica el algoritmo. Si no sale la cruz, vuelve a mirar la forma y repite: punto → L → raya → cruz.'], check: 'Arriba hay una cruz de ' + Yc + '. Los colores de los lados todavía pueden no coincidir.', goal: 'Forma una cruz de color ' + Yc + ' en la última capa (ahora el ' + Yc + ' está arriba). Los colores laterales todavía no importan.', tip: 'Punto, L o raya: el mismo algoritmo las convierte en cruz.', algs: [['Cruz', "F R U R' U' F'", 'Punto → L → raya → cruz.']] },

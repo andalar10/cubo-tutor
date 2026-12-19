@@ -174,3 +174,8 @@ details.card > :last-child { margin-bottom: 16px; }
 .coach .btn.big { min-height: 56px; font-size: 1.05rem; }
 .whybox .body ul { margin: 6px 0 0 18px; padding: 0; }
 .whybox .body li { margin-bottom: 4px; }
+
+.method { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.segs { display: flex; gap: 6px; }
+.seg { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.seg[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

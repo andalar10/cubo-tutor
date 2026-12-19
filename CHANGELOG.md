@@ -46,3 +46,11 @@ Ejecutar tras cada cambio relevante:
 - Con dominio propio la cámara funciona: "Hacer foto" abre la cámara del móvil.
 - Repositorio: `index.html` y `sw.js` generados en la raíz (antes `dist/`); `vercel.json`, `README.md`.
 - Comprobaciones nuevas: `test/e2e_pwa.py` (service worker, manifest y recarga sin conexión).
+
+## 1.5 — 2026-12-19
+- Nuevo "Modo para aprender" en la cruz (activo por defecto; selector "Para aprender / Camino corto" en la pantalla de revisión). Cada arista blanca se trabaja en tres tiempos: 1) llevar el blanco abajo, 2) casar el color lateral con su centro girando solo la capa de abajo, 3) subirla con medio giro.
+- Cuando para bajar la arista hay que descolocar la cruz, el bloque 1 se divide y se explica: "Aparta la cruz de en medio / Baja la arista", "Aparta la arista" y "Recupera la cruz" (la cruz vuelve intacta antes de casar y subir).
+- Si una lección deja resueltas otras aristas de regalo, se avisa y se dan por hechas.
+- "Camino corto" conserva el método anterior (el más corto posible).
+- Comprobaciones nuevas: `node test/learn.test.js 3000` (la cruz se completa, blanco abajo y cruz recuperada antes de casar y subir, máx. 6 giros por arista). Funciones clave añadidas: `stage1Learn`, `learnPath`, `learnTable`. `e2e_coach.py` salta lecciones informativas sin movimientos.
+
