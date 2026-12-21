@@ -3,6 +3,7 @@ var fs = require('fs'), path = require('path');
 var r = function (f) { return fs.readFileSync(path.join(__dirname, 'src', f), 'utf8'); };
 var out = r('index.template.html')
   .replace('/*__CSS__*/', function () { return r('style.css'); })
+  .replace('/*__INSTALL__*/', function () { return r('install-prompt.js'); })
   .replace('/*__SOLVER__*/', function () { return r('solver.js'); })
   .replace('/*__APP__*/', function () { return r('app.js'); });
 fs.writeFileSync(path.join(__dirname, 'index.html'), out);

@@ -168,9 +168,8 @@
   }
 
   /* ------------------------------------------------------------------ intro */
-  var installEvt = null;
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; if (A.screen === 'intro') go('intro'); });
-  window.addEventListener('appinstalled', function () { installEvt = null; if (A.screen === 'intro') go('intro'); });
+  // El aviso de instalación vive en install-prompt.js (PWAInstall); aquí solo la tarjeta de la portada.
+  if (window.PWAInstall) PWAInstall.onChange(function () { if (A.screen === 'intro') go('intro'); });
   function buildIntro() {
     app.appendChild(h('section', { class: 'card hero' },
       h('h1', { text: 'Aprende a resolver el cubo 3x3 tú solo' }),
@@ -186,10 +185,10 @@
       h('h3', { text: 'Probar sin cubo' }),
       h('p', { class: 'muted', text: 'Carga un cubo mezclado al azar para ver cómo funciona el tutor.' }),
       h('button', { class: 'btn', onclick: function () { A.fromPhotos = false; A.names = Object.assign({}, CS.NAMES_DEFAULT); A.state = CS.scramble(22).state; go('review'); } }, 'Cubo de ejemplo')));
-    if (installEvt) app.appendChild(h('section', { class: 'card' },
+    if (window.PWAInstall && PWAInstall.canInstall()) app.appendChild(h('section', { class: 'card' },
       h('h3', { text: 'Instalar' }),
       h('p', { class: 'muted', text: 'Ponla en la pantalla de inicio y úsala como una app, también sin conexión.' }),
-      h('button', { class: 'btn primary', onclick: function () { var ev = installEvt; installEvt = null; ev.prompt(); go('intro'); } }, 'Instalar Cubo Tutor')));
+      h('button', { class: 'btn primary', onclick: function () { PWAInstall.open(); } }, 'Instalar Cubo Tutor')));
   }
 
   /* ---------------------------------------------------------------- captura */

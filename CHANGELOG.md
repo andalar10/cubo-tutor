@@ -98,3 +98,10 @@ Ejecutar tras cada cambio relevante:
 - Tarjeta del paso 4 con los tres dibujos (punto, L, raya) y cómo colocar cada uno, y por qué: en otra posición la forma no crece (la L se queda igual o sale una raya vertical, que vuelve a ser un punto).
 - Cada lección del paso 4 muestra "Lo que ves" y "Colócalo así" con la cara de arriba dibujada, y la primera frase dice cómo colocarlo.
 - Comprobaciones: además de las anteriores, en paso 4 solo aparecen las transiciones punto → L(atrás-izquierda), L → raya horizontal y raya → cruz (`topMask`, `crossCases`, `topGrid`).
+
+## v2.4 · Aviso para instalar la app
+- Al entrar desde el navegador del móvil sale siempre un aviso abajo para instalar Cubo Tutor como app. En Android/Chrome el botón "Instalar" abre el diálogo del sistema; si el navegador aún no lo ofrece, o en iPhone/iPad, explica los pasos (menú ⋮ → Instalar aplicación, o Compartir → Añadir a pantalla de inicio).
+- "Ahora no" lo oculta hasta la próxima vez que se entre. En escritorio solo sale si el navegador permite instalarla, y abierta ya como app no sale nunca.
+- La tarjeta "Instalar" de la portada aparece siempre que se pueda instalar (antes solo en Chrome) y abre el mismo aviso.
+- Código autocontenido en `src/install-prompt.js` (`PWAInstall`), pensado para copiarlo a otras PWA.
+- Comprobación nueva: `python3 test/e2e_install.py` (iPhone, Android con y sin diálogo, escritorio, app instalada, "Ahora no").
