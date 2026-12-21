@@ -1,7 +1,8 @@
+import os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import random, math, sys
 from PIL import Image, ImageDraw, ImageFilter
 random.seed(5)
-state=open('/home/claude/cubo-tutor/test/photos/state.txt').read().strip()
+state=open(ROOT+'/test/photos/state.txt').read().strip()
 # colores 'reales' de un cubo, vistos por cámara (ligeramente apagados)
 BASE={'U':(235,235,228),'D':(240,200,30),'R':(200,35,30),'L':(235,120,25),'F':(25,150,70),'B':(30,80,190)}
 names='URFDLB'
@@ -34,5 +35,5 @@ order=[2,1,5,4,0,3]
 for i,f in enumerate(order):
     bright=random.uniform(0.78,1.12)
     cast=(random.uniform(0.95,1.06),1.0,random.uniform(0.92,1.05))
-    face_img(f,bright,cast).save(f'/home/claude/cubo-tutor/test/photos/f{i}.jpg',quality=88)
+    face_img(f,bright,cast).save(f'{ROOT}/test/photos/f{i}.jpg',quality=88)
 print('ok')

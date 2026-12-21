@@ -1,17 +1,19 @@
+import os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import asyncio, json
 from playwright.async_api import async_playwright
-truth=open('/home/claude/cubo-tutor/test/photos/state.txt').read().strip()
+truth=open(ROOT+'/test/photos/state.txt').read().strip()
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         pg = await b.new_page(viewport={'width':390,'height':820})
         errs=[]
         pg.on('pageerror', lambda e: errs.append('PAGEERR '+str(e)))
-        await pg.goto('file:///home/claude/cubo-tutor/index.html')
+        await pg.goto('file://'+ROOT+'/index.html')
+        await pg.click('[data-puzzle="3x3"]')
         await pg.click('text=Empezar con fotos'); await pg.click('text=Prefiero hacerlas una por una')
         for i in range(6):
             inp = pg.locator('input[type=file]:not([capture]):not([multiple])')
-            await inp.set_input_files(f'/home/claude/cubo-tutor/test/photos/f{i}.jpg')
+            await inp.set_input_files(f'{ROOT}/test/photos/f{i}.jpg')
             await pg.wait_for_timeout(250)
             if i==0: await pg.screenshot(path='shots/6_capture.png', full_page=True)
             await pg.click('#use')

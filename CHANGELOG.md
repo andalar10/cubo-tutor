@@ -105,3 +105,11 @@ Ejecutar tras cada cambio relevante:
 - La tarjeta "Instalar" de la portada aparece siempre que se pueda instalar (antes solo en Chrome) y abre el mismo aviso.
 - Código autocontenido en `src/install-prompt.js` (`PWAInstall`), pensado para copiarlo a otras PWA.
 - Comprobación nueva: `python3 test/e2e_install.py` (iPhone, Android con y sin diálogo, escritorio, app instalada, "Ahora no").
+
+## v2.5 · Menú para elegir el cubo
+- La Home es ahora un menú "¿Qué cubo quieres resolver?" con tarjetas por puzle: Cubo 3x3 (disponible), y 2x2, 4x4, Pyraminx y Skewb marcados como "Próximamente".
+- Al elegir el 3x3 se abre su pantalla de inicio de siempre (fotos, colores a mano, cubo de ejemplo), con el cubo elegido arriba y un botón "Cambiar de cubo". El último cubo elegido se recuerda en el navegador y sale resaltado.
+- Para añadir un modelo nuevo basta con ponerlo en el catálogo `PUZZLES` de `src/app.js` con `ready: true` y darle su pantalla.
+- Tests e2e: abren la página y eligen el 3x3 en el menú; ya no dependen de una ruta fija (usan la carpeta del repositorio).
+- La tarjeta "Instalar" (v2.4) sale también en el menú.
+- Comprobaciones clave añadidas: `PUZZLES`, `buildHome`, `buildIntro`, `installCard` (grep en `src/`); todos los e2e pasan por el menú.

@@ -35,7 +35,8 @@
   var FACE_ES = { U: 'arriba', R: 'derecha', F: 'delante', D: 'abajo', L: 'izquierda', B: 'detrás' };
 
   var A = {
-    screen: 'intro',
+    screen: 'home',
+    puzzle: '3x3',
     state: null,
     names: Object.assign({}, CS.NAMES_DEFAULT),
     cap: { idx: 0, samples: [null, null, null, null, null, null], img: null, zoom: 1, ox: 0, oy: 0, ready: false },
@@ -159,7 +160,8 @@
     A.screen = screen;
     clear(app);
     app.appendChild(header());
-    if (screen === 'intro') buildIntro();
+    if (screen === 'home') buildHome();
+    else if (screen === 'intro') buildIntro();
     else if (screen === 'capture') buildCapture();
     else if (screen === 'review') buildReview();
     else if (screen === 'learn') buildLearn();
@@ -167,10 +169,73 @@
     saveHot();
   }
 
+  /* ------------------------------------------------- menú: elegir el cubo */
+  // Catálogo de cubos. Para añadir uno nuevo: ponerlo aquí con ready: true y su pantalla de inicio en PUZZLE_INTRO.
+  var PUZZLES = [
+    { id: '3x3', name: 'Cubo 3x3', sub: 'El clásico de Rubik. Método por capas en 7 pasos.', shape: 'grid', n: 3, ready: true },
+    { id: '2x2', name: 'Cubo 2x2', sub: 'Mini cubo: solo esquinas. Ideal para empezar.', shape: 'grid', n: 2, ready: false },
+    { id: '4x4', name: 'Cubo 4x4', sub: 'La Venganza de Rubik: centros, aristas y paridades.', shape: 'grid', n: 4, ready: false },
+    { id: 'pyraminx', name: 'Pyraminx', sub: 'Pirámide de 4 caras con puntas que giran.', shape: 'tri', ready: false },
+    { id: 'skewb', name: 'Skewb', sub: 'Gira en diagonal por las esquinas.', shape: 'skewb', ready: false }
+  ];
+  function puzzleById(id) { return PUZZLES.filter(function (p) { return p.id === id; })[0] || null; }
+  function loadPuzzle() { try { var id = localStorage.getItem('cubotutor.puzzle'); return puzzleById(id) && puzzleById(id).ready ? id : '3x3'; } catch (e) { return '3x3'; } }
+  function savePuzzle() { try { localStorage.setItem('cubotutor.puzzle', A.puzzle); } catch (e) { /* sin almacenamiento */ } }
+  A.puzzle = loadPuzzle();
+  var PCOL = ['#f5f5f0', '#d62a1f', '#1da252', '#f7cf1e', '#f58220', '#1f5fd1'];
+  function puzzleIcon(p) {
+    if (p.shape === 'grid') {
+      var cells = [], k;
+      for (k = 0; k < p.n * p.n; k++) cells.push(h('b', { style: 'background:' + PCOL[(k * 5 + p.n) % 6] }));
+      return h('i', { class: 'picon grid', style: '--n:' + p.n, 'aria-hidden': 'true' }, cells);
+    }
+    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 60 60'); svg.setAttribute('class', 'picon'); svg.setAttribute('aria-hidden', 'true');
+    function poly(pts, fill) { var e = document.createElementNS(NS, 'polygon'); e.setAttribute('points', pts); e.setAttribute('fill', fill); e.setAttribute('stroke', '#101415'); e.setAttribute('stroke-width', '2.5'); e.setAttribute('stroke-linejoin', 'round'); svg.appendChild(e); }
+    if (p.shape === 'tri') {
+      // triángulo dividido en 9: 6 hacia arriba y 3 hacia abajo
+      var c = ['#1da252', '#d62a1f', '#f7cf1e', '#1f5fd1'];
+      poly('30,4 38.7,19 21.3,19', c[0]);
+      poly('21.3,19 30,34 12.7,34', c[1]); poly('21.3,19 38.7,19 30,34', c[0]); poly('38.7,19 47.3,34 30,34', c[2]);
+      poly('12.7,34 21.3,49 4,49', c[3]); poly('12.7,34 30,34 21.3,49', c[1]); poly('30,34 38.7,49 21.3,49', c[0]); poly('30,34 47.3,34 38.7,49', c[2]); poly('47.3,34 56,49 38.7,49', c[3]);
+    } else {
+      // skewb: cuadrado con un rombo central y 4 esquinas
+      poly('6,6 54,6 54,54 6,54', '#f7cf1e'); poly('30,6 54,30 30,54 6,30', '#d62a1f');
+    }
+    return svg;
+  }
+  function choosePuzzle(p) {
+    if (!p.ready) return;
+    A.puzzle = p.id; savePuzzle(); go('intro');
+  }
+  function buildHome() {
+    app.appendChild(h('section', { class: 'card hero' },
+      h('h1', { text: '¿Qué cubo quieres resolver?' }),
+      h('p', { class: 'muted', text: 'Elige tu puzle. Te enseñamos a resolverlo paso a paso, con tu propio cubo en la mano.' })));
+    app.appendChild(h('div', { class: 'pgrid' }, PUZZLES.map(function (p) {
+      return h('button', { class: 'pcard' + (p.ready ? '' : ' soon') + (p.id === A.puzzle && p.ready ? ' last' : ''), type: 'button', disabled: !p.ready, 'aria-label': p.name + (p.ready ? '' : ' (próximamente)'), 'data-puzzle': p.id, onclick: function () { choosePuzzle(p); } },
+        puzzleIcon(p),
+        h('span', { class: 'pname', text: p.name }),
+        h('span', { class: 'psub', text: p.sub }),
+        h('span', { class: 'ptag' + (p.ready ? ' ok' : ''), text: p.ready ? 'Disponible' : 'Próximamente' }));
+    })));
+    installCard();
+  }
+
   /* ------------------------------------------------------------------ intro */
   // El aviso de instalación vive en install-prompt.js (PWAInstall); aquí solo la tarjeta de la portada.
-  if (window.PWAInstall) PWAInstall.onChange(function () { if (A.screen === 'intro') go('intro'); });
+  if (window.PWAInstall) PWAInstall.onChange(function () { if (A.screen === 'intro' || A.screen === 'home') go(A.screen); });
+  function installCard() {
+    if (window.PWAInstall && PWAInstall.canInstall()) app.appendChild(h('section', { class: 'card' },
+      h('h3', { text: 'Instalar' }),
+      h('p', { class: 'muted', text: 'Ponla en la pantalla de inicio y úsala como una app, también sin conexión.' }),
+      h('button', { class: 'btn primary', onclick: function () { PWAInstall.open(); } }, 'Instalar Cubo Tutor')));
+  }
   function buildIntro() {
+    var pz = puzzleById(A.puzzle) || PUZZLES[0];
+    app.appendChild(h('div', { class: 'pchosen' },
+      puzzleIcon(pz), h('span', { text: pz.name }),
+      h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { go('home'); } }, 'Cambiar de cubo')));
     app.appendChild(h('section', { class: 'card hero' },
       h('h1', { text: 'Aprende a resolver el cubo 3x3 tú solo' }),
       h('p', { class: 'muted', text: 'Fotografía tu cubo, la app lee los colores y te enseña el método por capas en 7 pasos, con el cubo en 3D y cada movimiento explicado.' }),
@@ -185,10 +250,7 @@
       h('h3', { text: 'Probar sin cubo' }),
       h('p', { class: 'muted', text: 'Carga un cubo mezclado al azar para ver cómo funciona el tutor.' }),
       h('button', { class: 'btn', onclick: function () { A.fromPhotos = false; A.names = Object.assign({}, CS.NAMES_DEFAULT); A.state = CS.scramble(22).state; go('review'); } }, 'Cubo de ejemplo')));
-    if (window.PWAInstall && PWAInstall.canInstall()) app.appendChild(h('section', { class: 'card' },
-      h('h3', { text: 'Instalar' }),
-      h('p', { class: 'muted', text: 'Ponla en la pantalla de inicio y úsala como una app, también sin conexión.' }),
-      h('button', { class: 'btn primary', onclick: function () { PWAInstall.open(); } }, 'Instalar Cubo Tutor')));
+    installCard();
   }
 
   /* ---------------------------------------------------------------- captura */
@@ -907,9 +969,9 @@
         go('review'); return;
       }
     } catch (e) { /* ignora */ }
-    go('intro');
+    go('home');
   }
-  window.__cubo = { A: A, go: go, classify: classify, colorNameOf: colorNameOf, Cube3D: Cube3D };
+  window.__cubo = { A: A, go: go, PUZZLES: PUZZLES, classify: classify, colorNameOf: colorNameOf, Cube3D: Cube3D };
   if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(function (d) { boot(d); });
   else boot(null);
 })();

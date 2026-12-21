@@ -1,21 +1,23 @@
+import os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import asyncio, glob
 from playwright.async_api import async_playwright
-truth=open('/home/claude/cubo-tutor/test/photos/state.txt').read().strip()
+truth=open(ROOT+'/test/photos/state.txt').read().strip()
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         pg = await b.new_page(viewport={'width':390,'height':820})
         errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.goto('file:///home/claude/cubo-tutor/index.html')
+        await pg.goto('file://'+ROOT+'/index.html')
+        await pg.click('[data-puzzle="3x3"]')
         await pg.click('text=Empezar con fotos')
-        await pg.screenshot(path='/home/claude/cubo-tutor/shots/capture_v12.png')
-        files=sorted(glob.glob('/home/claude/cubo-tutor/test/photos/shuf/s*.jpg'))
+        await pg.screenshot(path=ROOT+'/shots/capture_v12.png')
+        files=sorted(glob.glob(ROOT+'/test/photos/shuf/s*.jpg'))
         await pg.locator('input[multiple]').set_input_files(files)
         await pg.wait_for_selector('text=Revisa los colores', timeout=20000)
         got = await pg.evaluate("window.__cubo.A.state.join('')")
         print('diferencias', sum(1 for i in range(54) if got[i]!=truth[i]), 'ERRS', errs)
         print(await pg.evaluate("window.__cubo.A.autoNote"))
-        await pg.screenshot(path='/home/claude/cubo-tutor/shots/review_v12.png')
+        await pg.screenshot(path=ROOT+'/shots/review_v12.png')
         # 5 fotos: debe avisar
         await pg.click('text=Volver a las fotos')
         await pg.locator('input[multiple]').set_input_files(files[:5])

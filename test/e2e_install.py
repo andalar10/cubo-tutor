@@ -1,8 +1,9 @@
+import os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Aviso "Instalar la app": sale al entrar desde el móvil, explica iPhone/Android, no sale en escritorio
 # (sin diálogo nativo) ni abierta como app, y "Ahora no" lo oculta hasta la próxima visita.
 import asyncio, subprocess, time
 from playwright.async_api import async_playwright
-srv = subprocess.Popen(['python3','-m','http.server','8766','--directory','/home/claude/cubo-tutor'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = subprocess.Popen(['python3','-m','http.server','8766','--directory',ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1)
 URL = 'http://localhost:8766/'
 IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'

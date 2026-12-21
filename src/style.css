@@ -64,6 +64,24 @@ p { margin: 0; }
 .how li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
 .how li::before { content: counter(s); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: .9rem; }
 
+/* menú de cubos */
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.pcard { appearance: none; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; min-height: 170px; transition: transform .12s ease, border-color .12s ease; }
+.pcard:not(:disabled):hover { border-color: var(--accent); transform: translateY(-2px); }
+.pcard.last { border: 2px solid var(--accent); }
+.pcard.soon { cursor: default; opacity: .62; }
+.pcard .pname { font-family: var(--display); font-weight: 700; font-size: 1.08rem; }
+.pcard .psub { color: var(--muted); font-size: .84rem; line-height: 1.3; flex: 1; }
+.ptag { align-self: flex-start; font-size: .74rem; font-weight: 600; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.ptag.ok { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.picon { width: 52px; height: 52px; display: block; }
+.picon.grid { display: grid; grid-template: repeat(var(--n), 1fr) / repeat(var(--n), 1fr); gap: 2px; padding: 2px; background: var(--plastic); border-radius: 7px; }
+.picon.grid b { border-radius: 2px; }
+.pchosen { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; }
+.pchosen .picon { width: 30px; height: 30px; }
+.pchosen .picon.grid { gap: 1.5px; padding: 1.5px; border-radius: 5px; }
+.pchosen .btn { margin-left: auto; }
+
 /* captura */
 .net { width: 100%; max-width: 220px; height: auto; align-self: center; }
 .frame-wrap { position: relative; width: 100%; max-width: 360px; align-self: center; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--plastic); touch-action: none; }

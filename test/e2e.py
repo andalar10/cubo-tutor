@@ -1,3 +1,4 @@
+import os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import asyncio, sys, json
 from playwright.async_api import async_playwright
 
@@ -8,7 +9,8 @@ async def main():
         errs=[]
         pg.on('pageerror', lambda e: errs.append('PAGEERR '+str(e)))
         pg.on('console', lambda m: errs.append('CONSOLE '+m.type+' '+m.text) if m.type in ('error',) else None)
-        await pg.goto('file:///home/claude/cubo-tutor/index.html')
+        await pg.goto('file://'+ROOT+'/index.html')
+        await pg.click('[data-puzzle="3x3"]')
         await pg.wait_for_timeout(500)
         await pg.screenshot(path='shots/1_intro.png')
         # ejemplo -> revisión

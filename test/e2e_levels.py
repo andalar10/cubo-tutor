@@ -1,3 +1,4 @@
+import os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import asyncio
 from playwright.async_api import async_playwright
 async def main():
@@ -6,7 +7,8 @@ async def main():
         ctx = await b.new_context(viewport={'width':390,'height':844})
         pg = await ctx.new_page()
         errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.goto('file:///home/claude/cubo-tutor/index.html')
+        await pg.goto('file://'+ROOT+'/index.html')
+        await pg.click('[data-puzzle="3x3"]')
         await pg.click('text=Cubo de ejemplo')
         await pg.click('text=Resolver y enseñarme')
         await pg.wait_for_selector('.more')
@@ -31,7 +33,7 @@ async def main():
         print('revertido:', (await pg.inner_text('.levelrow')).replace('\n',' | '))
         # persistencia: marcar y recargar
         await openmore(); await pg.click('text=Ya lo domino'); await pg.wait_for_timeout(400)
-        await pg.reload(); await pg.click('text=Cubo de ejemplo')
+        await pg.reload(); await pg.click('[data-puzzle="3x3"]'); await pg.click('text=Cubo de ejemplo')
         note = await pg.inner_text('.method')
         print('método:', note.replace('\n',' | ')[:240])
         await pg.click('text=Empezar de cero'); await pg.wait_for_timeout(200)

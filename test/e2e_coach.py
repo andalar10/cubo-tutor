@@ -1,3 +1,4 @@
+import os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import asyncio
 from playwright.async_api import async_playwright
 async def main():
@@ -7,7 +8,8 @@ async def main():
         errs=[]
         pg.on('pageerror', lambda e: errs.append('PAGEERR '+str(e)))
         pg.on('console', lambda m: errs.append('CONSOLE '+m.text) if m.type=='error' else None)
-        await pg.goto('file:///home/claude/cubo-tutor/index.html')
+        await pg.goto('file://'+ROOT+'/index.html')
+        await pg.click('[data-puzzle="3x3"]')
         await pg.click('text=Cubo de ejemplo')
         await pg.click('text=Resolver y enseñarme')
         # la 1ª lección puede ser solo informativa ("Aristas que ya están bien"): saltarla
