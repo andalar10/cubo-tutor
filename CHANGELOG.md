@@ -92,3 +92,9 @@ Ejecutar tras cada cambio relevante:
 - Tarjeta de introducción del paso con la idea y el algoritmo partido en trozos para memorizarlo.
 - Menos ruido: de cada lección solo se ve la primera frase (el resto en "Más detalle"), "Entender el porqué" va plegado y velocidad, modo reto, notación, chuleta, nivel y "todos los movimientos" están juntos en "Ayuda y ajustes".
 - Comprobaciones clave: solve, autoFixBest, stagesInfo, buildLearn, setLevel, cornerSandwich y los tests e2e_levels / e2e_coach.
+
+## v2.3 · Cruz amarilla: colocar el dibujo siempre igual
+- El paso 4 coloca el dibujo de la cara de arriba siempre de la misma forma antes de aplicar F R U R' U' F': la L en el rincón de atrás a la izquierda, la raya en horizontal y el punto como esté. Antes, a veces aplicaba el algoritmo con la L delante a la derecha y salía una raya vertical; ahora el camino es siempre punto → L → raya → cruz.
+- Tarjeta del paso 4 con los tres dibujos (punto, L, raya) y cómo colocar cada uno, y por qué: en otra posición la forma no crece (la L se queda igual o sale una raya vertical, que vuelve a ser un punto).
+- Cada lección del paso 4 muestra "Lo que ves" y "Colócalo así" con la cara de arriba dibujada, y la primera frase dice cómo colocarlo.
+- Comprobaciones: además de las anteriores, en paso 4 solo aparecen las transiciones punto → L(atrás-izquierda), L → raya horizontal y raya → cruz (`topMask`, `crossCases`, `topGrid`).

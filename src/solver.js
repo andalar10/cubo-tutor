@@ -652,18 +652,25 @@
     if (n === 2) { var opp = (st[1] === Y && st[7] === Y) || (st[3] === Y && st[5] === Y); return opp ? 2 : 1; }
     return 0;
   }
+  function topMask(st) { var Y = st[4]; return st.slice(0, 9).map(function (c) { return c === Y; }); }
   function stage4(S) {
     var Y = cen(S.state, 'U'), guard = 0;
     while (upEdgesUp(S.state) !== 4 && guard++ < 8) {
       var cls = crossClass(S.state), best = null;
+      // Colocación fija, la que se enseña: la L en el rincón de atrás a la izquierda
+      // (aristas de detrás e izquierda) y la raya en horizontal (izquierda y derecha).
+      // Con el punto da igual. Así la forma siempre crece: punto → L → raya → cruz.
       U_OPTS.forEach(function (o) {
-        var phi = crossClass(applyAlg(S.state, o.concat(parseAlg(ALG.yellowCross))));
-        if (!best || phi > best.phi) best = { o: o, phi: phi };
+        if (best) return;
+        var t = applyAlg(S.state, o);
+        if (cls === 0 || (cls === 1 && t[1] === Y && t[3] === Y) || (cls === 2 && t[3] === Y && t[5] === Y)) best = { o: o };
       });
+      if (!best) throw new Error('stage4: sin colocación');
       var shape = cls === 0 ? 'un punto (solo el centro)' : cls === 1 ? 'una L' : 'una raya';
       var after = applyAlg(S.state, best.o), where = [];
       [[1, 'detrás'], [3, 'izquierda'], [5, 'derecha'], [7, 'delante']].forEach(function (q) { if (after[q[0]] === Y) where.push(q[1]); });
-      var text = 'En la cara ' + S.nm(Y) + ' ves ' + shape + '. ' + (cls === 0 ? 'No importa cómo la mires: aplica el algoritmo.' : 'Gira la capa de arriba hasta que las aristas de color ' + S.nm(Y) + ' queden en ' + where.join(' y ') + ' (' + (best.o.length ? 'es el primer movimiento de abajo' : 'ya está así') + ') y aplica el algoritmo.');
+      var text = cls === 0 ? 'Arriba ves un punto: con el punto da igual cómo lo mires. Aplica el algoritmo y saldrá una L.'
+        : 'Arriba ves ' + shape + ': colócala ' + (cls === 1 ? 'en el rincón de atrás a la izquierda' : 'en horizontal, de izquierda a derecha') + ' antes de aplicar el algoritmo. ' + (best.o.length ? 'Para eso gira solo la capa de arriba (primer bloque): las aristas de color ' + S.nm(Y) + ' deben quedar ' + where.map(function (w) { return w === 'detrás' ? 'detrás' : 'a la ' + w; }).join(' y ') + '.' : 'Ya está así, no hace falta girar.') + ' Siempre se coloca igual: es lo que hace que la forma crezca.';
       var groups = [];
       if (best.o.length) groups.push({ label: 'Gira la capa de arriba para colocar la ' + (cls === 1 ? 'L' : 'raya'), alg: best.o });
       if (S.isLearn(4)) {
@@ -675,6 +682,8 @@
       } else
       groups.push({ label: 'Algoritmo de la cruz', alg: ALG.yellowCross, why: 'Cada vez que lo haces aparecen más piezas de color arriba: punto → L → raya → cruz. No toca las dos primeras capas.' });
       S.add(4, 'Cruz de la última capa', text, groups, []);
+      // dibujo de la cara de arriba: cómo lo ves y cómo lo colocas
+      S.lessons[S.lessons.length - 1].top = { shape: ['punto', 'L', 'raya'][cls], now: topMask(S.lessons[S.lessons.length - 1].before), placed: topMask(after) };
     }
     if (upEdgesUp(S.state) !== 4) throw new Error('stage4 incompleto');
   }

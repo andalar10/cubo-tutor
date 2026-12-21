@@ -220,3 +220,18 @@ details.moredet summary, details.whybox summary { cursor: pointer; color: var(--
 details.more { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
 details.more summary { cursor: pointer; font-weight: 600; color: var(--muted); }
 details.more .body { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+
+/* paso 4: dibujo de la cara de arriba */
+.topgrids { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.topgrids .arrow { font-size: 1.4rem; color: var(--muted); align-self: center; margin-top: -24px; }
+.topgrid { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.topgrid .g { display: grid; grid-template-columns: repeat(3, 18px); gap: 3px; padding: 4px; border-radius: 8px; background: #222; }
+.topgrid .g i { width: 18px; height: 18px; border-radius: 4px; }
+.topgrid .g i.y { background: #f7cf1e; }
+.topgrid .g i.n { background: #6b6b6b; }
+.topgrid .g i.c { background: #3a3a3a; }
+.topgrid { width: 96px; }
+.topgrid figcaption { display: flex; flex-direction: column; align-items: center; font-size: .78rem; text-align: center; }
+.topgrid .front { color: var(--muted); font-size: .7rem; }
+.topgrid .g { border-bottom: 4px solid var(--accent); }
+.card.intro .cases { margin-top: 8px; }

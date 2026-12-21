@@ -241,6 +241,21 @@ details.more { background: var(--surface); border: 1px solid var(--line); border
 details.more summary { cursor: pointer; font-weight: 600; color: var(--muted); }
 details.more .body { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
 
+/* paso 4: dibujo de la cara de arriba */
+.topgrids { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.topgrids .arrow { font-size: 1.4rem; color: var(--muted); align-self: center; margin-top: -24px; }
+.topgrid { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.topgrid .g { display: grid; grid-template-columns: repeat(3, 18px); gap: 3px; padding: 4px; border-radius: 8px; background: #222; }
+.topgrid .g i { width: 18px; height: 18px; border-radius: 4px; }
+.topgrid .g i.y { background: #f7cf1e; }
+.topgrid .g i.n { background: #6b6b6b; }
+.topgrid .g i.c { background: #3a3a3a; }
+.topgrid { width: 96px; }
+.topgrid figcaption { display: flex; flex-direction: column; align-items: center; font-size: .78rem; text-align: center; }
+.topgrid .front { color: var(--muted); font-size: .7rem; }
+.topgrid .g { border-bottom: 4px solid var(--accent); }
+.card.intro .cases { margin-top: 8px; }
+
 </style>
 </head>
 <body>
@@ -900,18 +915,25 @@ details.more .body { display: flex; flex-direction: column; gap: 14px; margin-to
     if (n === 2) { var opp = (st[1] === Y && st[7] === Y) || (st[3] === Y && st[5] === Y); return opp ? 2 : 1; }
     return 0;
   }
+  function topMask(st) { var Y = st[4]; return st.slice(0, 9).map(function (c) { return c === Y; }); }
   function stage4(S) {
     var Y = cen(S.state, 'U'), guard = 0;
     while (upEdgesUp(S.state) !== 4 && guard++ < 8) {
       var cls = crossClass(S.state), best = null;
+      // Colocación fija, la que se enseña: la L en el rincón de atrás a la izquierda
+      // (aristas de detrás e izquierda) y la raya en horizontal (izquierda y derecha).
+      // Con el punto da igual. Así la forma siempre crece: punto → L → raya → cruz.
       U_OPTS.forEach(function (o) {
-        var phi = crossClass(applyAlg(S.state, o.concat(parseAlg(ALG.yellowCross))));
-        if (!best || phi > best.phi) best = { o: o, phi: phi };
+        if (best) return;
+        var t = applyAlg(S.state, o);
+        if (cls === 0 || (cls === 1 && t[1] === Y && t[3] === Y) || (cls === 2 && t[3] === Y && t[5] === Y)) best = { o: o };
       });
+      if (!best) throw new Error('stage4: sin colocación');
       var shape = cls === 0 ? 'un punto (solo el centro)' : cls === 1 ? 'una L' : 'una raya';
       var after = applyAlg(S.state, best.o), where = [];
       [[1, 'detrás'], [3, 'izquierda'], [5, 'derecha'], [7, 'delante']].forEach(function (q) { if (after[q[0]] === Y) where.push(q[1]); });
-      var text = 'En la cara ' + S.nm(Y) + ' ves ' + shape + '. ' + (cls === 0 ? 'No importa cómo la mires: aplica el algoritmo.' : 'Gira la capa de arriba hasta que las aristas de color ' + S.nm(Y) + ' queden en ' + where.join(' y ') + ' (' + (best.o.length ? 'es el primer movimiento de abajo' : 'ya está así') + ') y aplica el algoritmo.');
+      var text = cls === 0 ? 'Arriba ves un punto: con el punto da igual cómo lo mires. Aplica el algoritmo y saldrá una L.'
+        : 'Arriba ves ' + shape + ': colócala ' + (cls === 1 ? 'en el rincón de atrás a la izquierda' : 'en horizontal, de izquierda a derecha') + ' antes de aplicar el algoritmo. ' + (best.o.length ? 'Para eso gira solo la capa de arriba (primer bloque): las aristas de color ' + S.nm(Y) + ' deben quedar ' + where.map(function (w) { return w === 'detrás' ? 'detrás' : 'a la ' + w; }).join(' y ') + '.' : 'Ya está así, no hace falta girar.') + ' Siempre se coloca igual: es lo que hace que la forma crezca.';
       var groups = [];
       if (best.o.length) groups.push({ label: 'Gira la capa de arriba para colocar la ' + (cls === 1 ? 'L' : 'raya'), alg: best.o });
       if (S.isLearn(4)) {
@@ -923,6 +945,8 @@ details.more .body { display: flex; flex-direction: column; gap: 14px; margin-to
       } else
       groups.push({ label: 'Algoritmo de la cruz', alg: ALG.yellowCross, why: 'Cada vez que lo haces aparecen más piezas de color arriba: punto → L → raya → cruz. No toca las dos primeras capas.' });
       S.add(4, 'Cruz de la última capa', text, groups, []);
+      // dibujo de la cara de arriba: cómo lo ves y cómo lo colocas
+      S.lessons[S.lessons.length - 1].top = { shape: ['punto', 'L', 'raya'][cls], now: topMask(S.lessons[S.lessons.length - 1].before), placed: topMask(after) };
     }
     if (upEdgesUp(S.state) !== 4) throw new Error('stage4 incompleto');
   }
@@ -1694,7 +1718,7 @@ details.more .body { display: flex; flex-direction: column; gap: 14px; margin-to
       { n: 1, short: 'Cruz', why: 'La cruz fija los colores de los lados: cuando cada arista de ' + W + ' coincide con el centro de su lado, esa capa ya tiene referencia. Todo lo demás se construye apoyándose en ella.', how: A.levels[1] !== false ? ['Elige una arista con ' + W + ' y mira su otro color: ese color te dice a qué lado debe ir.', 'Primero llévala abajo con el ' + W + ' mirando hacia abajo. Si está en la capa del medio o ya arriba, giras una cara para bajarla, giras la capa de abajo para apartarla y deshaces el primer giro: así la cruz que ya tienes se recupera.', 'Después gira solo la capa de abajo hasta que el color de su lado quede justo debajo de su centro.', 'Por último da medio giro a esa cara: la arista sube a la cruz con el ' + W + ' arriba. No rompe nada porque su hueco estaba libre.'] : ['Elige una arista con ' + W + ' y mira su otro color: ese color te dice a qué lado debe ir.', 'Piensa dónde está y adónde tiene que ir: su sitio es arriba, entre el centro ' + W + ' y el centro de ese color.', 'Los movimientos que te propongo la colocan sin estropear las que ya tienes. Si una arista buena se va un momento, es normal: vuelve.'], check: 'Arriba hay una cruz de ' + W + ' y el otro color de cada brazo coincide con el centro de su lado.', goal: 'Forma una cruz con las 4 aristas de color ' + W + ' alrededor del centro ' + W + '. El otro color de cada arista tiene que coincidir con el centro de su lado.', tip: A.levels[1] !== false ? 'Cubo con el centro ' + W + ' arriba. Tres tiempos para cada arista: ' + W + ' abajo, casar con el centro, subir con medio giro.' : 'Cubo con el centro ' + W + ' arriba. Aquí no hay algoritmo: se entiende mirando dónde está cada pieza.', algs: [] },
       { n: 2, short: 'Esquinas 1ª capa', why: 'Cada esquina tiene 3 colores y un único hueco posible: el que queda entre los tres centros de sus colores. Al colocarlas tienes la primera capa terminada.', how: A.levels[2] !== false ? ['Busca una esquina con ' + W + ' y mira sus otros dos colores.', 'Su hueco es el rincón donde se juntan los centros de esos colores y el de ' + W + '.', 'Se hace como la cruz: guarda la esquina en la capa de abajo, baja la arista de la cruz que está junto al hueco, mete la esquina y sube la cruz con la esquina ya colocada.', 'Si la esquina es de las que no entran así, la app te propone el ciclo de 4 movimientos, uno por bloque, hasta que el ' + W + ' mire arriba.'] : ['Busca una esquina con ' + W + ' y mira sus otros dos colores.', 'Su hueco es el rincón donde se juntan los centros de esos colores y el de ' + W + '.', 'Déjala justo debajo de su hueco, delante a la derecha (gira la capa de abajo o el cubo entero si hace falta).', 'Repite el ciclo de 4 movimientos sin parar hasta que el ' + W + ' mire arriba. Mientras lo haces, no te fijes en el resto del cubo: se recompone al final del ciclo.'], check: 'La esquina ha subido a su hueco con el ' + W + ' mirando arriba y sus otros colores iguales a los centros de los lados.', goal: 'Completa la primera capa: las 4 esquinas con ' + W + ' arriba, cada una en su hueco.', tip: 'Siempre se coloca la esquina justo debajo de su hueco, delante a la derecha, y se repite el mismo algoritmo.', algs: [['Subir la esquina', "R' D' R D", 'Repítelo hasta que el ' + W + ' mire arriba (1, 3 o 5 veces).']] },
       { n: 3, short: 'Capa media', why: 'La capa del medio solo tiene aristas, y ninguna lleva ' + Yc + '. Se llenan desde la capa de abajo: cada arista se desliza hacia el lado que le toca, y el algoritmo no deshace la primera capa.', how: ['Mira abajo y busca una arista que no tenga ' + Yc + '.', 'Gira la capa de abajo hasta que el color de su cara de delante coincida con el centro de delante.', 'Mira su otro color (el de abajo): si es el del centro de la derecha, usa el algoritmo de la derecha; si es el de la izquierda, el de la izquierda.', 'Si abajo no queda ninguna y la capa del medio sigue mal, hay una arista mal puesta: la app la saca primero con el mismo algoritmo.'], check: 'La arista está en la capa del medio y sus dos colores coinciden con los centros de las dos caras que toca.', goal: 'Coloca las 4 aristas de la capa del medio (las que no llevan ' + Yc + ').', tip: 'Mira abajo: busca una arista sin ' + Yc + ', alinea su color lateral con el centro y mándala a su lado.', algs: [['Arista a la derecha', "D' R' D R D F D' F'", ''], ['Arista a la izquierda', "D L D' L' D' F' D F", 'Es el espejo del de la derecha.']] },
-      { n: 4, short: 'Cruz arriba', why: 'Con las dos primeras capas hechas solo queda la capa del ' + Yc + '. Se voltea el cubo para tenerla arriba. Se resuelve en cuatro tiempos: cruz, aristas, esquinas en su sitio y esquinas giradas. Cada uno respeta lo anterior.', how: ['Mira solo los ' + Yc + ' de arriba: punto (solo el centro), L (dos vecinas), raya (dos opuestas) o cruz.', 'La app te dice cuánto girar la capa de arriba para dejarlo en la posición que pide el algoritmo: una raya en horizontal, una L en el rincón de atrás a la izquierda.', 'Aplica el algoritmo. Si no sale la cruz, vuelve a mirar la forma y repite: punto → L → raya → cruz.'], check: 'Arriba hay una cruz de ' + Yc + '. Los colores de los lados todavía pueden no coincidir.', goal: 'Forma una cruz de color ' + Yc + ' en la última capa (ahora el ' + Yc + ' está arriba). Los colores laterales todavía no importan.', tip: 'Punto, L o raya: el mismo algoritmo las convierte en cruz.', algs: [['Cruz', "F R U R' U' F'", 'Punto → L → raya → cruz.']] },
+      { n: 4, short: 'Cruz arriba', why: 'Con las dos primeras capas hechas solo queda la capa del ' + Yc + '. Se voltea el cubo para tenerla arriba. Se resuelve en cuatro tiempos: cruz, aristas, esquinas en su sitio y esquinas giradas. Cada uno respeta lo anterior.', how: ['Mira solo los ' + Yc + ' de arriba: punto (solo el centro), L (dos vecinas), raya (dos opuestas) o cruz.', 'Antes de aplicar el algoritmo coloca el dibujo siempre igual, girando solo la capa de arriba: la L en el rincón de atrás a la izquierda y la raya en horizontal. Con el punto da igual.', 'Aplica el algoritmo. Si no sale la cruz, vuelve a mirar la forma y repite: punto → L → raya → cruz.'], check: 'Arriba hay una cruz de ' + Yc + '. Los colores de los lados todavía pueden no coincidir.', goal: 'Forma una cruz de color ' + Yc + ' en la última capa (ahora el ' + Yc + ' está arriba). Los colores laterales todavía no importan.', tip: 'Punto, L o raya: el mismo algoritmo las convierte en cruz.', algs: [['Cruz', "F R U R' U' F'", 'Punto → L → raya → cruz.']] },
       { n: 5, short: 'Aristas', why: 'La cruz de ' + Yc + ' ya está orientada, pero sus aristas pueden estar cambiadas de sitio. Este paso las coloca para que cada una coincida con el centro de su lado.', how: ['Gira solo la capa de arriba y cuenta cuántas aristas coinciden con el centro de su lado.', 'Si coinciden las 4, has terminado el paso. Si no, la app te dice cuánto girar y desde qué posición aplicar el algoritmo.', 'Si no coincide ninguna en ningún giro, se aplica el algoritmo una vez y se vuelve a mirar: así consigues que coincidan al menos dos.'], check: 'Las 4 aristas de arriba coinciden con el color del centro de su lado.', goal: 'Coloca las 4 aristas de arriba en su sitio: el color lateral debe coincidir con el centro.', tip: 'Gira la capa de arriba hasta que coincidan dos aristas, aplica el algoritmo, repite si hace falta.', algs: [['Aristas', "R' U' R U' R' U2 R U'", 'U2 = media vuelta de la capa de arriba.']] },
       { n: 6, short: 'Esquinas (sitio)', why: 'Antes de girar las esquinas hay que tener cada una en su hueco (aunque esté girada). Orientarlas es lo último porque así no se estropea nada de lo que ya está bien.', how: ['Una esquina está en su sitio si sus 3 colores son los de los 3 centros que la rodean, aunque esté girada.', 'La app te dice cómo poner una esquina buena en la posición que usa el algoritmo.', 'Repite hasta que las 4 estén en su hueco. Si ninguna lo está, aplica el algoritmo una vez y vuelve a mirar.'], check: 'Las 4 esquinas de arriba están en su hueco, aunque algunas estén giradas.', goal: 'Lleva cada esquina de arriba a su sitio, aunque aún esté mal orientada.', tip: 'Una esquina está en su sitio si sus 3 colores son los de los 3 centros que la rodean.', algs: [['Esquinas de sitio', "U R U' L' U R' U' L", 'Rota 3 esquinas y deja una fija.']] },
       { n: 7, short: 'Esquinas (giro)', why: 'Solo queda girar cada esquina sobre sí misma. El ciclo de 4 movimientos gira una esquina y descoloca el resto de forma temporal: al acabar la última esquina todo vuelve a su sitio.', how: ['Lleva una esquina mal girada a la posición que te indique la app, usando solo la capa de arriba.', 'Repite el ciclo hasta que el ' + Yc + ' de esa esquina mire arriba. El cubo se verá desordenado: es normal.', 'Entre esquina y esquina gira SOLO la capa de arriba. No gires el cubo entero ni muevas nada más.', 'Al terminar la cuarta esquina, un último giro alinea las capas y el cubo queda resuelto.'], check: 'Las 4 esquinas tienen el ' + Yc + ' arriba y, tras el giro final, el cubo está resuelto.', goal: 'Gira cada esquina sobre sí misma hasta que su ' + Yc + ' mire arriba. Al terminar, el cubo queda resuelto.', tip: 'Las capas de abajo se desordenan mientras lo haces. No pasa nada: se recomponen al terminar la última esquina.', algs: [['Orientar esquina', "R' D' R D", 'Repítelo hasta que el ' + Yc + ' mire arriba; luego gira solo U.']] }
@@ -1729,6 +1753,19 @@ details.more .body { display: flex; flex-direction: column; gap: 14px; margin-to
     return m ? { lead: m[1], rest: m[2] } : { lead: text || '', rest: '' };
   }
   function algChips(alg) { return h('code', { text: alg }); }
+  // dibujo de la cara de arriba (paso 4): solo centro y aristas, las esquinas no importan aquí
+  function topGrid(mask, cap) {
+    var cells = [];
+    for (var i = 0; i < 9; i++) cells.push(h('i', { class: i % 2 === 1 || i === 4 ? (mask[i] ? 'y' : 'n') : 'c' }));
+    return h('figure', { class: 'topgrid' }, h('div', { class: 'g' }, cells), h('figcaption', null, h('span', { class: 'front', text: 'delante' }), cap ? h('b', { text: cap }) : null));
+  }
+  function maskOf(keys) { var m = [], set = { B: 1, L: 3, R: 5, F: 7 }; for (var i = 0; i < 9; i++) m.push(i === 4); keys.split('').forEach(function (k) { m[set[k]] = true; }); return m; }
+  function crossCases() {
+    return h('div', { class: 'cases' },
+      h('div', { class: 'small kline', text: 'Antes de aplicarlo, coloca el dibujo así (girando solo la capa de arriba):' }),
+      h('div', { class: 'topgrids' }, topGrid(maskOf(''), 'Punto: da igual'), topGrid(maskOf('BL'), 'L: atrás a la izquierda'), topGrid(maskOf('LR'), 'Raya: horizontal')),
+      h('p', { class: 'muted small', text: 'Por qué así: solo en esas posiciones el dibujo crece (punto → L → raya → cruz). Si pones la L en otro rincón se queda igual o sale una raya vertical, y una raya vertical vuelve a ser un punto.' }));
+  }
 
   function buildLearn() {
     var res = A.result, lessons = res.lessons, stages = stagesInfo();
@@ -1847,6 +1884,13 @@ details.more .body { display: flex; flex-direction: column; gap: 14px; margin-to
         lessonBox.appendChild(h('p', { class: 'lead', text: sp.lead }));
         if (sp.rest) lessonBox.appendChild(h('details', { class: 'moredet' }, h('summary', { text: 'Más detalle' }), h('p', { text: sp.rest })));
       }
+      if (l.top && L.mi === 0) {
+        var same = l.top.now.join() === l.top.placed.join();
+        lessonBox.appendChild(h('div', { class: 'topgrids' },
+          topGrid(l.top.now, 'Lo que ves: ' + l.top.shape),
+          same ? null : h('span', { class: 'arrow', text: '→' }),
+          same ? null : topGrid(l.top.placed, 'Colócalo así')));
+      }
       var hidden = L.auto && !L.revealed[L.li] && l.moves.length;
       if (hidden) {
         lessonBox.appendChild(h('p', { class: 'muted', text: 'Prueba a hacerlo con tu cubo antes de mirar. Las piezas que importan brillan en el cubo 3D.' }));
@@ -1918,6 +1962,7 @@ details.more .body { display: flex; flex-direction: column; gap: 14px; margin-to
         if (STAGE_MEMO[s.n]) stageBox.appendChild(h('p', { class: 'idea', text: STAGE_MEMO[s.n] }));
         else stageBox.appendChild(h('p', { class: 'idea', text: s.tip }));
         s.algs.forEach(function (a) { stageBox.appendChild(h('div', { class: 'alg' }, h('span', { class: 'small', text: a[0] }), algChunks(a[1], s.n), a[2] ? h('span', { class: 'muted small', text: a[2] }) : null)); });
+        if (s.n === 4) stageBox.appendChild(crossCases());
       } else stageBox.classList.add('hidden');
       if (first && s) stageBox.classList.remove('hidden');
       setCaption(l.moves[L.mi] || '');
