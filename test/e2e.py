@@ -24,7 +24,7 @@ async def main():
         await pg.screenshot(path='shots/3_learn0.png')
         # avanzar 6 pasos con animación
         for i in range(6):
-            await pg.click('button[aria-label="Un movimiento adelante"]')
+            await pg.click('.dock .go')
             await pg.wait_for_timeout(700)
         await pg.screenshot(path='shots/4_learn_mid.png')
         # reproducir lección

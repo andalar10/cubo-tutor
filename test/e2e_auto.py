@@ -19,7 +19,7 @@ async def main():
         print(await pg.evaluate("window.__cubo.A.autoNote"))
         await pg.screenshot(path=ROOT+'/shots/review_v12.png')
         # 5 fotos: debe avisar
-        await pg.click('text=Volver a las fotos')
+        await pg.click('.back')
         await pg.locator('input[multiple]').set_input_files(files[:5])
         await pg.wait_for_selector('text=hacen falta 6', timeout=10000)
         print('5 fotos ->', await pg.inner_text('[role=status]'))

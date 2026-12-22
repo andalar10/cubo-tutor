@@ -28,6 +28,22 @@
     return el;
   }
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+  // iconos de trazo, todos de la misma familia
+  var ICO = {
+    back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', down: 'M5 9l7 7 7-7', prevL: 'M18 5l-7 7 7 7M6 5v14', nextL: 'M6 5l7 7-7 7M18 5v14',
+    undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3', play: 'M7 4.5v15l12-7.5z', pause: 'M8 5v14M16 5v14', turn: 'M20 11a8 8 0 10-2.3 6.3M20 4v7h-7',
+    pin: 'M9 3h6l-1 7 4 4H6l4-4zM12 14v7', behind: 'M4 9a8 8 0 0114-3l2 2M20 3v5h-5M20 15a8 8 0 01-14 3l-2-2M4 21v-5h5', home3d: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5', arrow: 'M4 12h15M13 6l6 6-6 6'
+  };
+  function ico(name) {
+    var NS = 'http://www.w3.org/2000/svg', e = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    e.setAttribute('viewBox', '0 0 24 24'); e.setAttribute('class', 'ico'); e.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICO[name]); e.appendChild(p); return e;
+  }
+  // Repinta sin perder el foco: vuelve al elemento con el mismo data-fk (imprescindible con teclado o mando).
+  function keepFocus(fn) {
+    var a = document.activeElement, k = a && a.getAttribute && a.getAttribute('data-fk');
+    fn();
+    if (k && document.activeElement !== a) { var n = document.querySelector('[data-fk="' + k + '"]'); if (n && !n.disabled) n.focus({ preventScroll: true }); }
+  }
   function sortedKey(a) { return a.slice().sort().join(''); }
 
   /* --------------------------------------------------------------- colores */
@@ -156,22 +172,30 @@
   /* ---------------------------------------------------------- cabecera/nav */
   var SCREENS = ['capture', 'review', 'learn'];
   function header() {
-    var lab = { capture: '1 Fotos', review: '2 Colores', learn: '3 Aprende' };
-    var idx = SCREENS.indexOf(A.screen);
-    return h('div', { class: 'top' },
-      h('div', { class: 'brand' }, h('i', null, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return h('b', { style: 'background:' + ['#f5f5f0', '#d62a1f', '#1da252', '#f7cf1e', '#f58220', '#1f5fd1', '#f5f5f0', '#1da252', '#d62a1f'][n - 1] }); })), 'Cubo Tutor'),
-      idx >= 0 && A.screen !== 'learn' ? h('div', { class: 'steps' }, SCREENS.map(function (s, i) { return h('span', { class: i === idx ? 'on' : (i < idx ? 'done' : '') }, lab[s]); })) : null);
+    var BACK = { intro: ['home', 'Cubos'], capture: ['intro', 'Inicio'], review: [null, A.fromPhotos ? 'Fotos' : 'Inicio'], learn: ['review', 'Colores'] };
+    var lab = { capture: 'Fotos', review: 'Colores', learn: 'Aprende' }, idx = SCREENS.indexOf(A.screen), bk = BACK[A.screen];
+    var to = bk && (bk[0] || (A.fromPhotos ? 'capture' : 'intro'));
+    return h('header', { class: 'top' },
+      bk ? h('button', { class: 'back', type: 'button', 'aria-label': 'Volver a ' + { home: 'elegir cubo', intro: 'la pantalla de inicio', capture: 'las fotos', review: 'los colores' }[to], onclick: function () { go(to); } }, ico('back'), bk[1]) : null,
+      h('button', { class: 'brand', type: 'button', 'aria-label': 'Cubo Tutor: ir al menú de cubos', onclick: function () { go('home'); } }, h('i', { 'aria-hidden': 'true' }, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return h('b', { style: 'background:' + ['#f5f5f0', '#d62a1f', '#1da252', '#f7cf1e', '#f58220', '#1f5fd1', '#f5f5f0', '#1da252', '#d62a1f'][n - 1] }); })), h('span', { text: 'Cubo Tutor' })),
+      idx >= 0 && A.screen !== 'learn' ? h('div', { class: 'steps', role: 'group', 'aria-label': 'Fase ' + (idx + 1) + ' de 3: ' + lab[A.screen] }, SCREENS.map(function (s, i) { return h('span', { class: i === idx ? 'on' : '' }, String(i + 1), h('b', { text: ' ' + lab[s] })); })) : null);
   }
-  function go(screen) {
+  function go(screen, keep) {
+    if (A.leave) { A.leave(); A.leave = null; }
     A.screen = screen;
-    clear(app);
+    clear(app); app.className = 'app scr-' + screen;
     app.appendChild(header());
     if (screen === 'home') buildHome();
     else if (screen === 'intro') buildIntro();
     else if (screen === 'capture') buildCapture();
     else if (screen === 'review') buildReview();
     else if (screen === 'learn') buildLearn();
-    window.scrollTo(0, 0);
+    if (!keep) {
+      window.scrollTo(0, screen === 'learn' ? A.top() : 0);
+      // el foco pasa a lo primero que se usa en la pantalla nueva (en la tele, siempre algo pulsable)
+      var f = app.querySelector(screen === 'learn' ? '.dock .go' : isTV() ? '.pcard.last, .btn.primary:not(:disabled), .pal' : 'h1, h2');
+      if (f && booted) { if (/^H/.test(f.tagName)) f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); }
+    }
     saveHot();
   }
 
@@ -216,37 +240,39 @@
     if (A.puzzle !== p.id) { A.puzzle = p.id; A.state = null; A.cap = emptyCap(); }
     savePuzzle(); go('intro');
   }
+  function pcard(p) {
+    return h('button', { class: 'pcard' + (p.ready ? '' : ' soon') + (p.id === A.puzzle && p.ready ? ' last' : ''), type: 'button', disabled: !p.ready, 'aria-label': p.name + (p.ready ? '. ' + p.sub : ' (próximamente)'), 'data-puzzle': p.id, 'data-fk': 'pz' + p.id, onclick: function () { choosePuzzle(p); } },
+      puzzleIcon(p),
+      h('span', { class: 'ptxt' }, h('span', { class: 'pname', text: p.name }), p.ready ? h('span', { class: 'psub', text: p.sub }) : null),
+      p.ready ? h('span', { class: 'pgo' }, ico('next')) : null);
+  }
   function buildHome() {
-    app.appendChild(h('section', { class: 'card hero' },
+    app.appendChild(h('section', { class: 'hero' },
       h('h1', { text: '¿Qué cubo quieres resolver?' }),
       h('p', { class: 'muted', text: 'Elige tu puzle. Te enseñamos a resolverlo paso a paso, con tu propio cubo en la mano.' })));
-    app.appendChild(h('div', { class: 'pgrid' }, PUZZLES.map(function (p) {
-      return h('button', { class: 'pcard' + (p.ready ? '' : ' soon') + (p.id === A.puzzle && p.ready ? ' last' : ''), type: 'button', disabled: !p.ready, 'aria-label': p.name + (p.ready ? '' : ' (próximamente)'), 'data-puzzle': p.id, onclick: function () { choosePuzzle(p); } },
-        puzzleIcon(p),
-        h('span', { class: 'pname', text: p.name }),
-        h('span', { class: 'psub', text: p.sub }),
-        h('span', { class: 'ptag' + (p.ready ? ' ok' : ''), text: p.ready ? 'Disponible' : 'Próximamente' }));
-    })));
+    app.appendChild(h('div', { class: 'pgrid' }, PUZZLES.filter(function (p) { return p.ready; }).map(pcard)));
     installCard();
+    var soon = PUZZLES.filter(function (p) { return !p.ready; });
+    if (soon.length) app.appendChild(h('section', { class: 'soonbox plain ruled' }, h('h3', { text: 'Próximamente' }), h('div', { class: 'soonlist' }, soon.map(pcard))));
+    app.appendChild(h('div', { class: 'tvrow' }, h('button', { class: 'btn small ghost', type: 'button', 'data-fk': 'tv', 'aria-pressed': String(isTV()), onclick: function () { setTV(!isTV()); keepFocus(function () { go('home', true); }); } }, isTV() ? 'Salir del modo tele' : 'Verlo en una tele: letra grande y mando')));
   }
 
   /* ------------------------------------------------------------------ intro */
   // El aviso de instalación vive en install-prompt.js (PWAInstall); aquí solo la tarjeta de la portada.
-  if (window.PWAInstall) PWAInstall.onChange(function () { if (A.screen === 'intro' || A.screen === 'home') go(A.screen); });
+  if (window.PWAInstall) PWAInstall.onChange(function () { if (A.screen === 'intro' || A.screen === 'home') keepFocus(function () { go(A.screen, true); }); });
   function installCard() {
     if (window.PWAInstall && PWAInstall.canInstall()) app.appendChild(h('section', { class: 'card' },
       h('h3', { text: 'Instalar' }),
       h('p', { class: 'muted', text: 'Ponla en la pantalla de inicio y úsala como una app, también sin conexión.' }),
-      h('button', { class: 'btn primary', onclick: function () { PWAInstall.open(); } }, 'Instalar Cubo Tutor')));
+      h('button', { class: 'btn', onclick: function () { PWAInstall.open(); } }, 'Instalar Cubo Tutor')));
   }
   function buildIntro() {
-    var pz = puzzleById(A.puzzle) || PUZZLES[0], saved = is5() ? loadProgress() : null;
+    var pz = puzzleById(A.puzzle) || PUZZLES[0], saved = loadProgress();
     app.appendChild(h('div', { class: 'pchosen' },
-      puzzleIcon(pz), h('span', { text: pz.name }),
-      h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { go('home'); } }, 'Cambiar de cubo')));
+      puzzleIcon(pz), h('span', { text: pz.name })));
     if (saved) app.appendChild(h('section', { class: 'card resume' },
-      h('h3', { text: 'Tienes un 5x5 a medias' }),
-      h('p', { class: 'muted', text: 'Paso ' + saved.stage + ' de 12: ' + STAGE_FULL5(saved.stage) + '.' }),
+      h('h3', { text: 'Tienes un ' + A.puzzle + ' a medias' }),
+      h('p', { class: 'muted', text: 'Paso ' + saved.stage + ' de ' + (is5() ? 12 : 7) + ': ' + fullOf(saved.stage) + '.' }),
       h('button', { class: 'btn primary', onclick: function () { resumeProgress(saved); } }, 'Seguir donde lo dejé')));
     app.appendChild(h('section', { class: 'card hero' },
       h('h1', { text: is5() ? 'Aprende a resolver el cubo 5x5 con lo que ya sabes' : 'Aprende a resolver el cubo 3x3 tú solo' }),
@@ -300,6 +326,7 @@
     var swatchBox = h('div', { class: 'row', style: 'align-items:center' }, swatch, h('p', { class: 'muted small', text: 'Así se han leído los colores de esta cara. Podrás corregirlos en el siguiente paso.' }));
     var done = cap.samples.filter(Boolean).length;
 
+    var frameMsg = h('p', { class: 'status err wide', role: 'alert' });
     function fileInput(capture) {
       var inp = h('input', { type: 'file', accept: 'image/*', class: 'hidden' });
       if (capture) inp.setAttribute('capture', 'environment');
@@ -307,22 +334,30 @@
         var f = inp.files && inp.files[0]; if (!f) return;
         var img = new Image();
         img.onload = function () { cap.img = img; cap.zoom = 1; cap.ox = 0; cap.oy = 0; zoom.value = '1'; empty.classList.add('hidden'); useBtn.disabled = false; draw(); };
+        img.onerror = function () { frameMsg.textContent = 'Esa foto no se ha podido abrir. Prueba con otra, mejor en JPG o PNG.'; URL.revokeObjectURL(img.src); };
+        frameMsg.textContent = '';
+        inp.value = '';
         img.src = URL.createObjectURL(f);
       });
       return inp;
     }
     var inCam = fileInput(true), inGal = fileInput(false);
     var inAll = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'hidden' });
-    var batchMsg = h('p', { class: 'muted small', role: 'status', text: A.capMsg || '' }); A.capMsg = null;
+    var batchMsg = h('div', { class: 'status' + (A.capMsg ? ' err' : ''), role: 'status', text: A.capMsg || '' }); A.capMsg = null;
+    var allBtn = h('button', { class: 'btn primary', type: 'button', onclick: function () { inAll.click(); } }, 'Elegir las 6 fotos');
     inAll.addEventListener('change', async function () {
       var files = Array.prototype.slice.call(inAll.files || [], 0, 6);
       if (!files.length) return;
-      batchMsg.textContent = 'Leyendo ' + files.length + ' fotos…';
+      var bar = h('progress', { max: String(files.length), value: '0', 'aria-label': 'Fotos leídas' }), txt = h('span'), broken = 0;
+      clear(batchMsg); batchMsg.className = 'status'; batchMsg.appendChild(txt); batchMsg.appendChild(bar);
+      allBtn.disabled = true;
       var off = document.createElement('canvas'); off.width = off.height = CANVAS;
       var list = [];
       for (var i = 0; i < files.length; i++) {
+        txt.textContent = 'Leyendo foto ' + (i + 1) + ' de ' + files.length + '…'; bar.value = i;
         var img = await new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = URL.createObjectURL(files[i]); });
-        if (!img) continue;
+        if (!allBtn.isConnected) return; // ha salido de la pantalla mientras se leían
+        if (!img) { broken++; continue; }
         var c2 = off.getContext('2d'), s0 = Math.max(CANVAS / img.width, CANVAS / img.height), w = img.width * s0, hh = img.height * s0;
         c2.fillStyle = '#101415'; c2.fillRect(0, 0, CANVAS, CANVAS); c2.drawImage(img, (CANVAS - w) / 2, (CANVAS - hh) / 2, w, hh);
         list.push(sampleFace(off));
@@ -333,7 +368,7 @@
         var err = finishCapture(cap);
         if (!err) { go('review'); return; }
         A.capMsg = err;
-      } else A.capMsg = 'He leído ' + list.length + ' fotos y hacen falta 6. Elige las 6 a la vez, o añade las que faltan una por una.';
+      } else A.capMsg = 'He leído ' + list.length + ' fotos y hacen falta 6.' + (broken ? ' ' + broken + (broken === 1 ? ' no se ha podido abrir' : ' no se han podido abrir') + ': prueba en JPG o PNG.' : '') + ' Elige las 6 a la vez, o añade las que faltan una por una.';
       go('capture');
     });
 
@@ -393,38 +428,37 @@
 
     var thumbs = h('div', { class: 'faces-row' }, order.map(function (o, i) {
       var s = cap.samples[o.f];
-      return h('button', { class: 'fthumb' + (i === cap.idx ? ' cur' : ''), 'aria-label': 'Cara ' + (i + 1) + (s ? ' (hecha)' : ''), onclick: function () { cap.idx = i; cap.img = null; go('capture'); } },
+      return h('button', { class: 'fthumb' + (i === cap.idx ? ' cur' : ''), 'aria-label': 'Cara ' + (i + 1) + (s ? ' (hecha)' : ''), 'data-fk': 'th' + i, onclick: function () { cap.idx = i; cap.img = null; A.oneByOne = true; keepFocus(function () { go('capture', true); }); } },
         h('span', { class: 'mini', style: '--n:' + sz }, range(sz * sz).map(function (k) { return h('b', { style: s ? 'background:rgb(' + s[k].r + ',' + s[k].g + ',' + s[k].b + ')' : '' }); })),
         h('span', { text: String(i + 1) }));
     }));
 
-    var card = h('details', { class: 'card' + '', open: (done > 0 && done < 6) || !!cap.img },
-      h('summary', { class: 'sum', text: 'Prefiero hacerlas una por una' }),
-      h('div', { class: 'row', style: 'justify-content:space-between;align-items:baseline' },
+    var card = h('details', { class: 'card' + '', open: (done > 0 && done < 6) || !!cap.img || A.oneByOne },
+      h('summary', { class: 'sum', text: 'Prefiero hacerlas una por una' }), h('div', { class: 'inner' },
+      h('div', { class: 'row wide', style: 'justify-content:space-between;align-items:baseline' },
         h('h2', { text: 'Foto ' + (cap.idx + 1) + ' de 6: ' + cur.title.toLowerCase() }),
         h('span', { class: 'muted small', text: done + ' hechas' })),
       h('div', { html: netSVG(cur.f) }),
       h('p', { class: 'hold', text: cur.hold }),
-      wrap,
-      h('div', { class: 'zoom' }, h('label', { for: 'zoom', class: 'muted small', text: 'Zoom' }), zoom),
-      h('div', { class: 'row' },
+      wrap, frameMsg,
+      h('div', { class: 'zoom wide' }, h('label', { for: 'zoom', class: 'muted small', text: 'Zoom' }), zoom),
+      h('div', { class: 'row wide' },
         h('button', { class: 'btn grow', onclick: function () { inCam.click(); } }, 'Hacer foto'),
         h('button', { class: 'btn grow', onclick: function () { inGal.click(); } }, 'Elegir de la galería'),
         useBtn),
       inCam, inGal,
       cap.samples[cur.f] && !cap.img ? swatchBox : null,
-      h('p', { class: 'muted small', text: 'No importa el orden: la app reconoce cada cara por el color de su centro.' }));
+      h('p', { class: 'muted small', text: 'No importa el orden: la app reconoce cada cara por el color de su centro.' })));
     app.appendChild(h('section', { class: 'card' },
       h('h2', { text: 'Haz 6 fotos y elígelas de una vez' }),
       h('p', { class: 'muted', text: 'Una foto a cada cara del cubo, en el orden que quieras y girándolo como te sea más cómodo. La app reconoce cada cara por el color de su centro y la coloca y la gira sola.' }),
-      h('button', { class: 'btn primary', onclick: function () { inAll.click(); } }, 'Elegir las 6 fotos'),
+      allBtn,
       batchMsg, inAll,
       h('p', { class: 'muted small', text: 'Cada cara debe ocupar casi toda la foto, de frente, con luz uniforme y sin reflejos.' + (sz === 5 ? ' En el 5x5 las pegatinas son pequeñas: si se leen mal, hazlas una por una y ajusta el encuadre a la cuadrícula.' : '') })));
     app.appendChild(card);
     if (cap.samples[cur.f] && !cap.img) showSwatches(cap.samples[cur.f]);
     app.appendChild(h('section', { class: 'card' }, h('h3', { text: 'Caras' }), thumbs,
       h('div', { class: 'row' },
-        h('button', { class: 'btn ghost', onclick: function () { go('intro'); } }, 'Inicio'),
         h('button', { class: 'btn primary grow', disabled: done < 6, onclick: function () {
           var err = finishCapture(cap);
           if (err) { A.capMsg = err; go('capture'); return; }
@@ -450,9 +484,9 @@
   }
   function buildReview() {
     var E = eng(), sz = size(), per = sz * sz, mid = (per - 1) / 2;
-    var statusBox = h('div', { class: 'status' });
+    var statusBox = h('div', { class: 'status', role: 'status' });
     var palette = h('div', { class: 'palette', role: 'group', 'aria-label': 'Colores para pintar' });
-    var solveBtn = h('button', { class: 'btn primary grow', onclick: startLearn }, 'Resolver y enseñarme');
+    var solveBtn = h('button', { class: 'btn primary', type: 'button', onclick: startLearn }, 'Resolver y enseñarme');
     var facesBox = h('div', { class: 'faces-edit' + (sz === 5 ? ' big' : '') });
     var methodNote = h('p', { class: 'muted small' });
     var mBtns = [[true, 'Para aprender'], [false, 'Camino corto']].map(function (m) {
@@ -477,7 +511,8 @@
     drawMethod();
     var order = [0, 2, 1, 5, 4, 3];
 
-    function refresh() {
+    function refresh() { keepFocus(paint); }
+    function paint() {
       var v = E.validate(A.state);
       clear(statusBox);
       statusBox.className = 'status ' + (v.ok ? 'ok' : 'err');
@@ -490,7 +525,7 @@
       var counts = {}; FACES.split('').forEach(function (c) { counts[c] = 0; }); A.state.forEach(function (c) { counts[c]++; });
       clear(palette);
       FACES.split('').forEach(function (c) {
-        palette.appendChild(h('button', { class: 'pal' + (A.active === c ? ' on' : ''), style: '--sc:' + dispColor(c), 'aria-label': nm(c) + ', ' + counts[c] + ' de ' + per, 'aria-pressed': A.active === c ? 'true' : 'false', onclick: function () { A.active = A.active === c ? null : c; refresh(); } },
+        palette.appendChild(h('button', { class: 'pal' + (A.active === c ? ' on' : ''), style: '--sc:' + dispColor(c), 'aria-label': nm(c) + ', ' + counts[c] + ' de ' + per, 'aria-pressed': A.active === c ? 'true' : 'false', 'data-fk': 'pal' + c, onclick: function () { A.active = A.active === c ? null : c; refresh(); } },
           h('span', { class: counts[c] === per ? '' : 'off', text: String(counts[c]) })));
       });
     }
@@ -498,38 +533,38 @@
       clear(facesBox);
       order.forEach(function (f) {
         var g = h('div', { class: 'fgrid', style: '--n:' + sz });
+        // cada cara es una sola parada del tabulador; dentro se va con las flechas
+        g.addEventListener('focusin', function (e) { Array.prototype.forEach.call(g.children, function (b) { b.tabIndex = b === e.target ? 0 : -1; }); });
         for (var k = 0; k < per; k++) (function (idx) {
           var center = idx % per === mid;
-          var b = h('button', { class: 'stk' + (center ? ' center' : ''), style: '--sc:' + dispColor(A.state[idx]), 'aria-label': 'Pegatina ' + (idx % per + 1) + ' de ' + FACE_ES[FACES[f]] + ': ' + nm(A.state[idx]), onclick: function () {
+          var b = h('button', { class: 'stk' + (center ? ' center' : ''), tabindex: idx % per ? '-1' : '0', style: '--sc:' + dispColor(A.state[idx]), 'aria-label': 'Pegatina ' + (idx % per + 1) + ' de ' + FACE_ES[FACES[f]] + ': ' + nm(A.state[idx]), onclick: function () {
             if (center || !A.active) return;
             A.state[idx] = A.active; b.style.setProperty('--sc', dispColor(A.active)); refresh();
           } });
           g.appendChild(b);
         })(f * per + k);
         facesBox.appendChild(h('div', { class: 'fedit' },
-          h('header', null, h('span', null, h('b', { text: FACE_ES[FACES[f]][0].toUpperCase() + FACE_ES[FACES[f]].slice(1) }), ' · centro ' + nm(FACES[f])),
-            h('button', { class: 'rot', title: 'Girar esta cara 90º', 'aria-label': 'Girar la cara ' + FACE_ES[FACES[f]], onclick: function () { A.state = E.rotateFaceBlock(A.state, f, 1); drawFaces(); refresh(); } }, '↻')),
+          h('header', null, h('span', null, h('b', { text: FACE_ES[FACES[f]][0].toUpperCase() + FACE_ES[FACES[f]].slice(1) }), 'centro ' + nm(FACES[f])),
+            h('button', { class: 'rot', title: 'Girar esta cara 90º', 'aria-label': 'Girar la cara ' + FACE_ES[FACES[f]], 'data-fk': 'rot' + f, onclick: function () { A.state = E.rotateFaceBlock(A.state, f, 1); keepFocus(drawFaces); refresh(); } }, ico('turn'))),
           g));
       });
     }
-    app.appendChild(h('section', { class: 'card' },
+    app.appendChild(h('section', { class: 'plain rhead' },
       h('h2', { text: 'Revisa los colores' }),
-      h('p', { class: 'muted', text: A.fromPhotos ? 'Compara cada cara con tu cubo. Elige un color abajo y toca las pegatinas que estén mal. Si una cara salió girada, usa ↻.' : 'Elige un color abajo y toca las pegatinas para pintarlas igual que tu cubo. Los centros no se pueden cambiar.' }),
+      h('p', { class: 'muted', text: A.fromPhotos ? 'Compara cada cara con tu cubo. Elige un color de la paleta y toca las pegatinas que estén mal. Si una cara salió girada, usa su botón de girar.' : 'Elige un color de la paleta y toca las pegatinas para pintarlas igual que tu cubo. Los centros no se pueden cambiar.' }),
       A.fromPhotos && A.autoNote ? h('p', { class: 'muted small', text: A.autoNote }) : null,
       A.nameClash ? h('p', { class: 'status err', text: 'No he podido distinguir bien los colores de los centros; uso los nombres estándar. Si tu cubo es distinto, ignora los nombres.' }) : null,
-      statusBox,
-      facesBox));
-    app.appendChild(h('section', { class: 'card' },
+      statusBox));
+    app.appendChild(facesBox);
+    app.appendChild(h('section', { class: 'plain ruled ropts' },
       h('div', { class: 'row' },
         h('button', { class: 'btn grow', onclick: function () {
           var fix = E.autoFixRotations(A.state);
           if (!fix.length) { statusBox.className = 'status err'; statusBox.textContent = 'Girando caras no he encontrado un cubo válido. Revisa los colores a mano.'; return; }
           A.state = fix[0].state; drawFaces(); refresh();
-        } }, 'Girar caras automáticamente'),
-        h('button', { class: 'btn ghost', onclick: function () { go(A.fromPhotos ? 'capture' : 'intro'); } }, A.fromPhotos ? 'Volver a las fotos' : 'Inicio')),
-      methodBox,
-      solveBtn));
-    app.appendChild(palette);
+        } }, 'Girar caras automáticamente')),
+      methodBox));
+    app.appendChild(h('div', { class: 'paint' }, palette, solveBtn));
     drawFaces(); refresh();
   }
   function startLearn() {
@@ -740,7 +775,7 @@
   }
   function minis(items) {
     return h('div', { class: 'topgrids' }, items.map(function (it) {
-      return h('figure', { class: 'topgrid minip' }, h('div', { class: 'g', style: 'grid-template-columns:repeat(' + it.cols + ',18px)' }, it.cells.map(function (c) { return h('i', { style: 'background:' + c }); })), h('figcaption', null, h('b', { text: it.cap })));
+      return h('figure', { class: 'topgrid minip' }, h('div', { class: 'g', style: '--n:' + it.cols }, it.cells.map(function (c) { return h('i', { style: 'background:' + c }); })), h('figcaption', null, h('b', { text: it.cap })));
     }));
   }
   function centerPics() {
@@ -781,24 +816,21 @@
   function buildLearn() {
     var E = eng(), LAST = is5() ? 12 : 7;
     var res = A.result, lessons = res.lessons, stages = courseStages();
-    var L = { li: 0, mi: 0, busy: false, playing: false, speed: 1, auto: false, revealed: {}, why: {}, allOpen: false, state: lessons.length ? lessons[0].before.slice() : res.finalState.slice() };
-    var big = (window.innerWidth < 400 ? 52 : 62) * 3 / size(), small = 32 * 3 / size() * (is5() ? 1.12 : 1);
+    var L = { li: 0, mi: 0, busy: false, playing: false, speed: 1, auto: false, revealed: {}, open: {}, state: lessons.length ? lessons[0].before.slice() : res.finalState.slice() };
     var stageTabs = h('nav', { class: 'stepper', 'aria-label': 'Pasos' });
-    var prog = h('i'), progBar = h('div', { class: 'progress' }, prog);
-    var scene = h('div', { class: 'scene', style: '--S:' + big + 'px' });
-    var caption = h('div', { class: 'caption' });
+    var scene = h('div', { class: 'scene', style: '--n:' + size() });
+    var caption = h('div', { class: 'sr', 'aria-live': 'polite' });
     var cube = new Cube3D(scene, E);
     var lblBtn = h('button', { 'aria-label': 'Mostrar letras de las caras', title: 'Letras de las caras', onclick: function () { cube.setLabels(!cube.labels); lblBtn.classList.toggle('on', cube.labels); } }, 'ABC');
-    var pinBtn = h('button', { 'aria-label': 'Fijar el cubo arriba, más pequeño', title: 'Fijar el cubo arriba', onclick: function () { setPin(!pinned); } }, '📌');
+    var pinBtn = h('button', { 'aria-label': 'Fijar el cubo arriba', title: 'Fijar el cubo arriba', 'aria-pressed': 'true', class: 'pinb', onclick: function () { setPin(!pinned); } }, ico('pin'));
     var pinned = true;
     function setPin(v) {
-      pinned = v; stage.classList.toggle('pin', v); pinBtn.classList.toggle('on', v);
-      scene.style.setProperty('--S', (v ? small : big) + 'px');
+      pinned = v; stage.classList.toggle('pin', v); pinBtn.classList.toggle('on', v); pinBtn.setAttribute('aria-pressed', String(v));
     }
-    var tools = h('div', { class: 'cube-tools' },
+    var tools = h('div', { class: 'tools' },
       pinBtn,
-      h('button', { 'aria-label': 'Ver por detrás', title: 'Ver por detrás', onclick: function () { cube.ry += 180; cube.applyView(); } }, '⟲'),
-      h('button', { 'aria-label': 'Vista inicial', title: 'Vista inicial', onclick: function () { cube.rx = -26; cube.ry = -38; cube.applyView(); } }, '◎'),
+      h('button', { 'aria-label': 'Ver por detrás', title: 'Ver por detrás', onclick: function () { cube.ry += 180; cube.applyView(); } }, ico('behind')),
+      h('button', { 'aria-label': 'Vista inicial', title: 'Vista inicial', onclick: function () { cube.rx = -26; cube.ry = -38; cube.applyView(); } }, ico('home3d')),
       lblBtn);
     var stage = h('div', { class: 'stage3d' }, scene, tools, caption);
     setPin(true);
@@ -810,18 +842,18 @@
       var end = function () { down = null; }; scene.addEventListener('pointerup', end); scene.addEventListener('pointercancel', end);
     })();
 
-    var lessonBox = h('section', { class: 'card lesson' });
-    var stageBox = h('section', { class: 'card' });
-    var playBtn = h('button', { class: 'btn primary', 'aria-label': 'Reproducir' }, h('span', { text: '▶' }), h('small', { text: 'Ver bloque' }));
-    var controls = h('div', { class: 'controls' },
-      h('button', { class: 'btn', 'aria-label': 'Lección anterior', onclick: function () { stop(); gotoLesson(L.li - 1); } }, h('span', { text: '«' }), h('small', { text: 'Anterior' })),
-      h('button', { class: 'btn', 'aria-label': 'Un movimiento atrás', onclick: function () { stop(); stepBack(); } }, h('span', { text: '‹' }), h('small', { text: 'Atrás' })),
-      playBtn,
-      h('button', { class: 'btn', 'aria-label': 'Un movimiento adelante', onclick: function () { stop(); stepFwd(); } }, h('span', { text: '›' }), h('small', { text: 'Paso' })),
-      h('button', { class: 'btn', 'aria-label': 'Lección siguiente', onclick: function () { stop(); gotoLesson(L.li + 1); } }, h('span', { text: '»' }), h('small', { text: 'Siguiente' })));
-    var speed = h('input', { type: 'range', id: 'speed', min: '0.5', max: '3', step: '0.25', value: '1', 'aria-label': 'Velocidad' });
+    // Lo que toca ahora vive en .dock y no se vuelve a crear: así el foco no se pierde entre movimientos.
+    var lessonBox = h('section', { class: 'lesson' }), folds = h('div', { class: 'folds' });
+    var nowBox = h('div', { class: 'plain nowbox' }), goBtn = h('button', { class: 'btn primary go', type: 'button', onclick: function () { stop(); L.go(); } });
+    var playIco = h('span', { class: 'row' }), playTxt = h('span');
+    var playBtn = h('button', { class: 'btn', type: 'button', 'aria-label': 'Reproducir' }, playIco, playTxt);
+    var undoBtn = h('button', { class: 'btn', type: 'button', 'aria-label': 'Deshacer el último movimiento', onclick: function () { stop(); stepBack(); } }, ico('undo'), 'Deshacer');
+    var prevBtn = h('button', { class: 'btn', type: 'button', 'aria-label': 'Lección anterior', title: 'Lección anterior', onclick: function () { stop(); gotoLesson(L.li - 1); } }, ico('prevL'));
+    var nextBtn = h('button', { class: 'btn', type: 'button', 'aria-label': 'Lección siguiente', title: 'Lección siguiente', onclick: function () { stop(); gotoLesson(L.li + 1); } }, ico('nextL'));
+    var dock = h('section', { class: 'dock', 'aria-label': 'Ahora toca' }, nowBox, goBtn, h('div', { class: 'sec' }, prevBtn, undoBtn, playBtn, nextBtn));
+    var speed = h('input', { type: 'range', id: 'speed', 'data-fk': 'speed', min: '0.5', max: '3', step: '0.25', value: '1', 'aria-label': 'Velocidad' });
     speed.addEventListener('input', function () { L.speed = parseFloat(speed.value); });
-    var autoCb = h('input', { type: 'checkbox', id: 'auto' });
+    var autoCb = h('input', { type: 'checkbox', id: 'auto', 'data-fk': 'auto' });
     autoCb.addEventListener('change', function () { L.auto = autoCb.checked; renderLesson(); });
     var opts = h('div', { class: 'opts' },
       h('label', { for: 'speed' }, 'Velocidad ', speed),
@@ -839,16 +871,12 @@
           s.algs.map(function (a) { return h('div', null, h('span', { class: 'small', text: a[0] + ': ' }), algChips(a[1])); }));
       })));
     var moreBody = h('div', { class: 'body' });
-    var more = h('details', { class: 'more' }, h('summary', { text: 'Ayuda y ajustes' }), moreBody);
-    more.addEventListener('toggle', function () { L.moreOpen = more.open; });
-    var learnWrap = [stageTabs, stageBox, stage, lessonBox, more, controls];
+    var more = h('details', { class: 'more' }, h('summary', { text: 'Ayuda y ajustes', 'data-fk': 'f-more' }), moreBody);
+    var learnWrap = [stageTabs, stage, dock, lessonBox, folds];
     learnWrap.forEach(function (e) { app.appendChild(e); });
 
     /* --- lógica --- */
     function groupBounds(l) { var out = [], at = 0; l.groups.forEach(function (g) { out.push({ g: g, from: at, to: at + g.moves.length }); at += g.moves.length; }); return out; }
-    function totalMoves() { var n = 0; lessons.forEach(function (l) { n += l.moves.length; }); return n; }
-    function doneMoves() { var n = 0, i; for (i = 0; i < L.li; i++) n += lessons[i].moves.length; return n + L.mi; }
-    var TOTAL = totalMoves();
     function buildTabs() {
       clear(stageTabs);
       var cur = lessons[L.li] ? lessons[L.li].stage : LAST + 1, kind = kindOf(cur);
@@ -860,125 +888,114 @@
       stages.forEach(function (s) {
         var first = lessons.findIndex(function (l) { return l.stage === s.n; });
         var cls = s.n === cur ? 'cur' : (s.n < cur ? 'done' : '');
-        var b = h('button', { type: 'button', class: cls, 'aria-label': 'Ir al paso ' + s.n + ': ' + fullOf(s.n), 'aria-current': s.n === cur ? 'step' : 'false', onclick: function () { if (first >= 0) { stop(); gotoLesson(first); } } });
-        if (first < 0) { b.disabled = true; b.classList.add('done'); }
+        var b = h('button', { type: 'button', class: cls, 'aria-label': 'Ir al paso ' + s.n + ': ' + fullOf(s.n), 'aria-current': s.n === cur ? 'step' : 'false', 'data-fk': 'st' + s.n, onclick: function () { if (first >= 0) { stop(); gotoLesson(first); } } });
+        if (first < 0) { b.disabled = true; if (s.n > cur) b.className = 'skip'; b.setAttribute('aria-label', 'Paso ' + s.n + ': ' + fullOf(s.n) + ' (no hace falta)'); }
         bar.appendChild(b);
       });
       stageTabs.appendChild(bar);
     }
     function setCaption(tok) { caption.textContent = tok ? tok + ' · ' + moveShort(tok) : ''; }
     function renderCube() { var l = lessons[L.li]; cube.setState(L.state, l ? l.focus : [], l && l.hl ? E.track(l.hl, l.moves.slice(0, L.mi)) : null); }
-    function renderLesson() {
+    // desplegable que recuerda si estaba abierto al pasar de movimiento
+    function fold(key, title, kids) {
+      var d = h('details', { class: key }, h('summary', { text: title, 'data-fk': 'f-' + key }), h('div', { class: 'body' }, kids));
+      if (L.open[key]) d.setAttribute('open', '');
+      d.addEventListener('toggle', function () { L.open[key] = d.open; });
+      return d;
+    }
+    function setGo(text, fn) { goBtn.textContent = text; L.go = fn; }
+    function renderLesson() { keepFocus(paintLesson); }
+    function paintLesson() {
       var l = lessons[L.li];
-      clear(lessonBox); clear(stageBox); stageBox.className = 'card'; clear(moreBody);
-      if (L.moreOpen) more.setAttribute('open', ''); else more.removeAttribute('open');
-      prog.style.width = (TOTAL ? 100 * doneMoves() / TOTAL : 100) + '%';
+      clear(lessonBox); clear(folds); clear(moreBody); clear(nowBox);
+      buildTabs();
+      dock.classList.toggle('hidden', !l); folds.classList.toggle('hidden', !l);
       if (!l) {
-        buildTabs();
-        lessonBox.className = 'card done-card';
+        lessonBox.className = 'card lesson done-card';
+        var again = h('button', { class: 'btn primary', 'data-fk': 'again', onclick: function () { gotoLesson(0); goBtn.focus({ preventScroll: true }); } }, 'Repasar desde el principio');
         lessonBox.appendChild(h('h2', { text: '¡Cubo resuelto!' }));
         lessonBox.appendChild(h('p', { class: 'muted', text: res.totalMoves + ' movimientos en total. Ahora intenta repetirlo sin la app: usa el modo reto y la chuleta.' }));
-        lessonBox.appendChild(h('div', { class: 'row' },
-          h('button', { class: 'btn primary', onclick: function () { gotoLesson(0); } }, 'Repasar desde el principio'),
+        lessonBox.appendChild(h('div', { class: 'row' }, again,
           h('button', { class: 'btn', onclick: function () { A.cap = emptyCap(); go('intro'); } }, 'Otro cubo')));
-        setCaption(''); renderCube(); saveProgress(null);
+        setCaption(''); renderCube(); saveProgress(null); again.focus({ preventScroll: true });
         return;
       }
-      lessonBox.className = 'card lesson';
-      buildTabs();
-      var s = stages[l.stage - 1], first = L.li === 0 || lessons[L.li - 1].stage !== l.stage;
+      lessonBox.className = 'lesson';
+      var s = stages[l.stage - 1], n = l.moves.length, isLast = L.li + 1 >= lessons.length;
       var si = lessons.filter(function (x) { return x.stage === l.stage; }), pos = si.indexOf(l) + 1;
-      var open = L.textOpen !== false;
-      lessonBox.appendChild(h('button', { class: 'lhead', type: 'button', 'aria-expanded': String(open), 'aria-label': open ? 'Ocultar la descripción de la lección' : 'Mostrar la descripción de la lección', onclick: function () { L.textOpen = !open; renderLesson(); } },
-        h('span', { class: 'ltxt' }, h('span', { class: 'kicker', text: 'Lección ' + pos + ' de ' + si.length }), h('span', { class: 'ltitle', text: l.title })),
-        h('span', { class: 'chev', text: open ? '▲' : '▼' })));
-      if (open) {
-        var sp = splitLead(l.text);
-        lessonBox.appendChild(h('p', { class: 'lead', text: sp.lead }));
-        if (sp.rest) lessonBox.appendChild(h('details', { class: 'moredet' }, h('summary', { text: 'Más detalle' }), h('p', { text: sp.rest })));
+      var hidden = L.auto && !L.revealed[L.li] && n, bounds = groupBounds(l), bi = bounds.length - 1, k, why = '';
+      for (k = 0; k < bounds.length; k++) if (L.mi < bounds[k].to) { bi = k; break; }
+      var cg = bounds[bi], fin = L.mi >= n;
+
+      // 1 · lo que toca ahora
+      dock.classList.toggle('coach', !!n && !hidden);
+      if (hidden) {
+        nowBox.appendChild(h('div', { class: 'lbl', text: 'Modo reto' }));
+        nowBox.appendChild(h('p', { class: 'tipline', text: 'Prueba a hacerlo con tu cubo antes de mirar. Las piezas que importan llevan un anillo en el cubo 3D.' }));
+        setGo('Ver los movimientos', function () { L.revealed[L.li] = true; renderLesson(); });
+      } else if (!n) {
+        nowBox.appendChild(h('p', { class: 'tipline', text: 'En esta lección no hay movimientos: es solo para que veas lo que ya tienes bien.' }));
+        setGo(isLast ? 'Terminar' : 'Siguiente lección', function () { gotoLesson(L.li + 1); });
+      } else if (!fin) {
+        var tok = l.moves[L.mi], inb = L.mi - cg.from, gm = cg.g.moves;
+        nowBox.appendChild(h('div', null,
+          h('div', { class: 'kicker', text: 'Bloque ' + (bi + 1) + ' de ' + bounds.length + ' · movimiento ' + (inb + 1) + ' de ' + gm.length + (inb + 1 < gm.length ? ' · después ' + gm[inb + 1] : '') }),
+          h('div', { class: 'lbl', text: cg.g.label })));
+        nowBox.appendChild(h('div', { class: 'now' }, h('span', { class: 'bigmove' + (tok.length > 2 ? ' long' : ''), text: tok }), h('span', { class: 'howmove', text: moveHow(tok) })));
+        if (inb === 0 && bi > 0) nowBox.appendChild(h('div', { class: 'tipline', text: 'Compara con el 3D antes de seguir.' }));
+        why = cg.g.why || '';
+        setGo('Hacer este movimiento', function () { stepFwd(); });
+      } else {
+        var lastOfStage = isLast || lessons[L.li + 1].stage !== l.stage;
+        nowBox.appendChild(h('div', null, h('div', { class: 'kicker', text: 'Lección terminada' }), h('div', { class: 'lbl', text: 'Compara tu cubo con el 3D.' })));
+        nowBox.appendChild(h('div', { class: 'tipline', text: lastOfStage ? ('Así debe quedar al acabar este paso: ' + s.check) : 'Esta pieza ya está en su sitio. Si tu cubo no coincide con el 3D, pulsa Deshacer y repite los movimientos más despacio.' }));
+        setGo(isLast ? 'Terminar' : 'Siguiente lección', function () { gotoLesson(L.li + 1); });
       }
+      undoBtn.disabled = !L.li && !L.mi; prevBtn.disabled = !L.li; playBtn.disabled = !n || !!hidden;
+
+      // 2 · la lección, en una frase
+      var open = L.textOpen !== false, sp = splitLead(l.text);
+      lessonBox.appendChild(h('button', { class: 'lhead', type: 'button', 'data-fk': 'lhead', 'aria-expanded': String(open), 'aria-label': (open ? 'Ocultar' : 'Mostrar') + ' la descripción de la lección: ' + l.title, onclick: function () { L.textOpen = !open; renderLesson(); } },
+        h('span', { class: 'ltxt' }, h('span', { class: 'kicker', text: 'Lección ' + pos + ' de ' + si.length }), h('span', { class: 'ltitle', text: l.title })), ico('down')));
+      if (open) lessonBox.appendChild(h('p', { class: 'lead', text: sp.lead }));
       if (l.top && L.mi === 0) {
         var same = l.top.now.join() === l.top.placed.join();
         lessonBox.appendChild(h('div', { class: 'topgrids' },
           topGrid(l.top.now, 'Lo que ves: ' + l.top.shape),
-          same ? null : h('span', { class: 'arrow', text: '→' }),
+          same ? null : h('span', { class: 'arrow' }, ico('arrow')),
           same ? null : topGrid(l.top.placed, 'Colócalo así')));
       }
-      var hidden = L.auto && !L.revealed[L.li] && l.moves.length;
-      if (hidden) {
-        lessonBox.appendChild(h('p', { class: 'muted', text: 'Prueba a hacerlo con tu cubo antes de mirar. Las piezas que importan brillan en el cubo 3D.' }));
-        lessonBox.appendChild(h('button', { class: 'btn', onclick: function () { L.revealed[L.li] = true; renderLesson(); } }, 'Ver los movimientos'));
-      } else if (l.moves.length) {
-        var bounds = groupBounds(l), bi = bounds.length - 1, k;
-        for (k = 0; k < bounds.length; k++) if (L.mi < bounds[k].to) { bi = k; break; }
-        var fin = L.mi >= l.moves.length, cg = bounds[bi], coach = h('div', { class: 'coach' });
-        if (!fin) {
-          var tok = l.moves[L.mi], inb = L.mi - cg.from;
-          coach.appendChild(h('div', { class: 'kicker', text: 'Bloque ' + (bi + 1) + ' de ' + bounds.length + ' · movimiento ' + (inb + 1) + ' de ' + cg.g.moves.length }));
-          coach.appendChild(h('div', { class: 'lbl', text: cg.g.label }));
-          coach.appendChild(h('div', { class: 'now' }, h('span', { class: 'bigmove' + (tok.length > 2 ? ' long' : ''), text: tok }), h('span', { class: 'howmove', text: moveHow(tok) })));
-          if (inb + 1 < cg.g.moves.length) coach.appendChild(h('div', { class: 'muted small', text: 'Después: ' + cg.g.moves[inb + 1] }));
-          else if (cg.g.moves.length > 1) coach.appendChild(h('div', { class: 'muted small', text: 'Es el último movimiento de este bloque.' }));
-          if (inb === 0 && bi > 0) coach.appendChild(h('div', { class: 'tipline', text: 'Compara con el 3D antes de seguir.' }));
-          if (cg.g.why && inb === 0) coach.appendChild(h('div', { class: 'why', text: cg.g.why }));
-          coach.appendChild(h('div', { class: 'row' },
-            h('button', { class: 'btn primary grow big', onclick: function () { stop(); stepFwd(); } }, 'Hacer este movimiento'),
-            L.mi > 0 ? h('button', { class: 'btn', 'aria-label': 'Deshacer el último movimiento', onclick: function () { stop(); stepBack(); } }, 'Deshacer') : null));
-        } else {
-          var lastOfStage = L.li + 1 >= lessons.length || lessons[L.li + 1].stage !== l.stage;
-          coach.appendChild(h('div', { class: 'kicker', text: 'Lección terminada' }));
-          coach.appendChild(h('div', { class: 'lbl', text: 'Compara tu cubo con el 3D.' }));
-          coach.appendChild(h('div', { class: 'why', text: lastOfStage ? ('Así debe quedar al acabar este paso: ' + s.check) : 'Esta pieza ya está en su sitio. Si tu cubo no coincide con el 3D, pulsa Deshacer y repite los movimientos más despacio.' }));
-          coach.appendChild(h('div', { class: 'row' },
-            h('button', { class: 'btn primary grow big', onclick: function () { stop(); gotoLesson(L.li + 1); } }, L.li + 1 < lessons.length ? 'Siguiente lección' : 'Terminar'),
-            h('button', { class: 'btn', onclick: function () { stop(); stepBack(); } }, 'Deshacer')));
-        }
-        lessonBox.appendChild(coach);
-        // por qué y cómo
-        var wk = l.stage, wOpen = L.why[wk] === undefined ? false : L.why[wk];
-        var whyBox = h('details', { class: 'whybox' }, h('summary', { text: 'Entender el porqué' }),
-          h('div', { class: 'body' },
-            h('div', null, h('b', { text: 'Por qué: ' }), s.why),
-            h('div', null, h('b', { text: 'Cómo lo consigues:' }), h('ul', null, s.how.map(function (x) { return h('li', { text: x }); }))),
-            h('div', null, h('b', { text: 'Cómo debe quedar: ' }), s.check)));
-        if (wOpen) whyBox.setAttribute('open', '');
-        whyBox.addEventListener('toggle', function () { L.why[wk] = whyBox.open; });
-        lessonBox.appendChild(whyBox);
-        // todos los movimientos
+
+      // 3 · todo lo demás, plegado
+      if ((open && sp.rest) || why) folds.appendChild(fold('moredet', 'Más detalle', [open && sp.rest ? h('p', { text: sp.rest }) : null, why ? h('p', { text: why }) : null]));
+      var kd = kindOf(s.n);
+      folds.appendChild(fold('stageinfo', 'Qué se hace en este paso', [
+        h('p', { class: 'goal', text: s.goal }), h('p', { text: kd.line }), h('p', { class: 'muted', text: memoOf(s.n) || s.tip })
+      ].concat(s.algs.map(function (a) { return h('div', { class: 'alg' }, h('span', { text: a[0] }), algChunks(a[1], a[3] || s.n), a[2] ? h('span', { class: 'muted', text: a[2] }) : null); }),
+        [base3(s.n) === 4 ? crossCases() : null, s.extra ? s.extra() : null])));
+      folds.appendChild(fold('whybox', 'Entender el porqué', [
+        h('div', null, h('b', { text: 'Por qué: ' }), s.why),
+        h('div', null, h('b', { text: 'Cómo lo consigues:' }), h('ul', null, s.how.map(function (x) { return h('li', { text: x }); }))),
+        h('div', null, h('b', { text: 'Cómo debe quedar: ' }), s.check)]));
+      if (n && !hidden) {
         var idx = 0, groups = h('div', { class: 'groups' });
         l.groups.forEach(function (g) {
           var from = idx, chips = h('div', { class: 'chips' });
           g.moves.forEach(function (t, j) {
             var gi = from + j, st = gi < L.mi ? ' done' : (gi === L.mi ? ' cur' : '');
-            chips.appendChild(h('button', { class: 'chip' + st + (/^[xyz]/.test(t) ? ' rot' : ''), 'aria-label': 'Ir al movimiento ' + t, onclick: function () { stop(); jumpTo(L.li, gi); } }, t));
+            chips.appendChild(h('button', { class: 'chip' + st + (/^[xyz]/.test(t) ? ' whole' : ''), 'aria-label': 'Ir al movimiento ' + (gi + 1) + ': ' + t, 'data-fk': 'mv' + gi, onclick: function () { stop(); jumpTo(L.li, gi); } }, t));
           });
           idx += g.moves.length;
           groups.appendChild(h('div', { class: 'grp' + (L.mi >= from && L.mi < idx ? ' cur' : '') }, h('div', { class: 'lbl', text: g.label }), chips));
         });
-        var allBox = h('details', { class: 'whybox' }, h('summary', { text: 'Ver todos los movimientos de esta lección' }), h('div', { class: 'body' }, groups));
-        if (L.allOpen) allBox.setAttribute('open', '');
-        allBox.addEventListener('toggle', function () { L.allOpen = allBox.open; });
-        moreBody.appendChild(allBox);
-      } else {
-        lessonBox.appendChild(h('p', { class: 'muted', text: 'En esta lección no hay movimientos: es solo para que veas lo que ya tienes bien.' }));
+        folds.appendChild(fold('allmoves', 'Ver todos los movimientos de esta lección', [groups]));
       }
       var b3 = base3(l.stage), lvl = A.levels[b3] !== false; // solo los pasos del 3x3 tienen dos niveles
       if (b3) moreBody.appendChild(h('div', { class: 'levelrow' },
         h('span', { class: 'muted small', text: 'Nivel de este paso: ' + (lvl ? 'para aprender' : 'rápido') }),
-        h('button', { class: 'btn small', type: 'button', onclick: function () { setLevel(b3, !lvl); } }, lvl ? 'Ya lo domino: método más rápido' : 'Volver al método para aprender')));
+        h('button', { class: 'btn small', type: 'button', 'data-fk': 'lvl', onclick: function () { setLevel(b3, !lvl); } }, lvl ? 'Ya lo domino: método más rápido' : 'Volver al método para aprender')));
       moreBody.appendChild(opts); moreBody.appendChild(notation); moreBody.appendChild(cheat);
-      if (first && s) {
-        var kd = kindOf(s.n);
-        stageBox.className = 'card intro ' + kd.cls;
-        stageBox.appendChild(h('div', { class: 'ihead' }, h('span', { class: 'small kline', text: kd.line })));
-        stageBox.appendChild(h('p', { class: 'goal', text: s.goal }));
-        if (memoOf(s.n)) stageBox.appendChild(h('p', { class: 'idea', text: memoOf(s.n) }));
-        else stageBox.appendChild(h('p', { class: 'idea', text: s.tip }));
-        s.algs.forEach(function (a) { stageBox.appendChild(h('div', { class: 'alg' }, h('span', { class: 'small', text: a[0] }), algChunks(a[1], a[3] || s.n), a[2] ? h('span', { class: 'muted small', text: a[2] }) : null)); });
-        if (base3(s.n) === 4) stageBox.appendChild(crossCases());
-        if (s.extra) stageBox.appendChild(s.extra());
-      } else stageBox.classList.add('hidden');
-      if (first && s) stageBox.classList.remove('hidden');
+      folds.appendChild(more);
       setCaption(l.moves[L.mi] || '');
       renderCube();
       saveProgress(l, L.li, L.mi);
@@ -989,7 +1006,7 @@
       var r2 = E.solve(A.state, { names: A.names, levels: A.levels });
       if (!r2.ok) { A.levels[n] = prev; return; }
       saveMarks();
-      A.result = res = r2; lessons = res.lessons; stages = courseStages(); TOTAL = totalMoves(); L.revealed = {};
+      A.result = res = r2; lessons = res.lessons; stages = courseStages(); L.revealed = {};
       var sn = is5() ? n + C5.BASE : n, first = lessons.findIndex(function (x) { return x.stage === sn; });
       if (first < 0) first = lessons.findIndex(function (x) { return x.stage > sn; });
       if (first < 0) gotoLesson(lessons.length); else jumpTo(first, 0);
@@ -999,11 +1016,17 @@
       L.li = li; L.mi = mi; L.state = E.applyAlg(l.before, l.moves.slice(0, mi));
       renderLesson();
     }
+    // en pantallas bajas la cabecera empujaría el cubo debajo de la acción: se empieza con el cubo arriba del todo
+    function topPos() {
+      if (dock.classList.contains('hidden') || getComputedStyle(dock).position !== 'sticky' || !pinned) return 0;
+      var y = stage.parentNode.offsetTop, e = stageTabs.offsetTop + stageTabs.offsetHeight;
+      return innerHeight - dock.offsetHeight - 12 < e + 16 + stage.offsetHeight ? e + 8 - y : 0;
+    }
     function gotoLesson(li) {
       if (li < 0) li = 0;
       if (li >= lessons.length) { L.li = lessons.length; L.mi = 0; L.state = res.finalState.slice(); renderLesson(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
       jumpTo(li, 0);
-      window.scrollTo({ top: Math.max(0, stage.offsetTop - 70), behavior: 'smooth' });
+      window.scrollTo({ top: topPos(), behavior: 'smooth' });
     }
     function ms() { return Math.round(480 / L.speed); }
     async function stepFwd() {
@@ -1029,8 +1052,7 @@
     }
     function setPlay(on) {
       L.playing = on;
-      playBtn.firstChild.textContent = on ? '❚❚' : '▶';
-      playBtn.lastChild.textContent = on ? 'Pausa' : 'Ver bloque';
+      clear(playIco); playIco.appendChild(ico(on ? 'pause' : 'play')); playTxt.textContent = on ? 'Pausa' : 'Ver bloque';
       playBtn.setAttribute('aria-label', on ? 'Pausa' : 'Reproducir');
     }
     function stop() { setPlay(false); }
@@ -1046,10 +1068,54 @@
       }
       setPlay(false);
     }
+    setPlay(false); A.leave = stop;
     playBtn.addEventListener('click', function () { if (L.playing) stop(); else play(); });
     if (A.resume && lessons[A.resume.li]) jumpTo(A.resume.li, Math.min(A.resume.mi, lessons[A.resume.li].moves.length)); else renderLesson();
-    A.resume = null;
+    A.resume = null; A.top = topPos;
   }
+
+  /* ------------------------------------------------- tele, teclado y mando */
+  var booted = false;
+  function isTV() { return document.documentElement.classList.contains('tv'); }
+  function setTV(on, auto) {
+    var r = document.documentElement;
+    r.classList.toggle('tv', on);
+    if (on) r.setAttribute('data-theme', 'dark'); else r.removeAttribute('data-theme');
+    if (!auto) try { localStorage.setItem('cubotutor.tv', on ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
+  }
+  (function () {
+    var saved = null; try { saved = localStorage.getItem('cubotutor.tv'); } catch (e) { /* sin almacenamiento */ }
+    var ua = /SMART-?TV|SmartTV|Tizen.*TV|Web0S|webOS\.TV|BRAVIA|GoogleTV|Android TV|\bAFT[A-Z]|CrKey|HbbTV|NetCast|Viera/i.test(navigator.userAgent);
+    if (saved === '1' || (saved === null && ua)) setTV(true, true);
+  })();
+  // Flechas: el foco va al control más cercano en esa dirección. Si no hay ninguno a mano, la página se desplaza como siempre.
+  document.addEventListener('keydown', function (e) {
+    var dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!dir || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var a = document.activeElement, pop = document.querySelector('.pwa-install.on'), root = pop || app;
+    if (a && a.type === 'range' && dir[0]) return; // izquierda y derecha cambian el valor
+    var list = Array.prototype.filter.call(root.querySelectorAll('button:not(:disabled), summary, input:not(.hidden)'), function (el) { return el !== a && el.getClientRects().length && (!el.checkVisibility || el.checkVisibility()); });
+    if (!a || !root.contains(a) || !/^(BUTTON|SUMMARY|INPUT)$/.test(a.tagName)) {
+      if (!isTV() && (!a || a === document.body)) return; // con ratón, las flechas siguen desplazando la página
+      var first = root.querySelector('.dock .go, .pcard.last, .btn.primary:not(:disabled)') || list[0];
+      if (first) { e.preventDefault(); first.focus(); }
+      return;
+    }
+    var r = a.getBoundingClientRect(), best = null, bd = 1e9;
+    list.forEach(function (el) {
+      var q = el.getBoundingClientRect(), gap, off;
+      if (dir[0]) { gap = dir[0] > 0 ? q.left - r.right : r.left - q.right; off = Math.max(0, q.top - r.bottom, r.top - q.bottom); if (dir[0] > 0 ? q.left < r.right - 6 : q.right > r.left + 6) return; }
+      else { gap = dir[1] > 0 ? q.top - r.bottom : r.top - q.bottom; off = Math.max(0, q.left - r.right, r.left - q.right); if (dir[1] > 0 ? q.top < r.bottom - 6 : q.bottom > r.top + 6) return; }
+      var mid = dir[0] ? Math.abs(q.top + q.bottom - r.top - r.bottom) / 2 : Math.abs(q.left + q.right - r.left - r.right) / 2;
+      var d = Math.max(0, gap) + off * 3 + mid * .15;
+      if (d < bd) { bd = d; best = el; }
+    });
+    if (!best) return;
+    var b = best.getBoundingClientRect();
+    if (b.top > innerHeight * 1.5 || b.bottom < -innerHeight * .5) return;
+    e.preventDefault(); best.focus({ preventScroll: true });
+    best.scrollIntoView({ block: 'nearest' });
+  });
 
   /* ------------------------------------------------- persistencia ligera */
   function saveHot() {
@@ -1058,23 +1124,23 @@
       if (hot && hot.snapshot) hot.snapshot(function () { return { screen: A.screen === 'learn' ? 'review' : A.screen, state: A.state ? A.state.join('') : null, names: A.names, photos: A.fromPhotos, puzzle: A.puzzle }; });
     } catch (e) { /* sin persistencia */ }
   }
-  // Un 5x5 lleva cientos de giros: se guarda por dónde vas para poder seguir otro día.
+  // Se guarda por dónde vas en cada cubo para poder seguir otro día.
+  function progKey() { return 'cubotutor.progress' + size(); }
   function saveProgress(l, li, mi) {
-    if (!is5()) return;
     try {
-      if (!l) localStorage.removeItem('cubotutor.progress5');
-      else if (li || mi) localStorage.setItem('cubotutor.progress5', JSON.stringify({ state: A.state.join(''), names: A.names, levels: A.levels, li: li, mi: mi, stage: l.stage }));
+      if (!l) localStorage.removeItem(progKey());
+      else if (li || mi) localStorage.setItem(progKey(), JSON.stringify({ state: A.state.join(''), names: A.names, levels: A.levels, li: li, mi: mi, stage: l.stage }));
     } catch (e) { /* sin almacenamiento */ }
   }
   function loadProgress() {
     try {
-      var p = JSON.parse(localStorage.getItem('cubotutor.progress5') || 'null');
-      return p && p.state && p.state.length === 150 && p.stage >= 1 && p.stage <= 12 && C5.validate(p.state.split('')).ok ? p : null;
+      var p = JSON.parse(localStorage.getItem(progKey()) || 'null');
+      return p && p.state && p.state.length === 6 * size() * size() && p.stage >= 1 && p.stage <= (is5() ? 12 : 7) && eng().validate(p.state.split('')).ok ? p : null;
     } catch (e) { return null; }
   }
   function resumeProgress(p) {
     A.state = p.state.split(''); A.names = p.names || A.names; A.levels = p.levels || levelsFromMode(); A.fromPhotos = false;
-    var res = C5.solve(A.state, { names: A.names, levels: A.levels });
+    var res = eng().solve(A.state, { names: A.names, levels: A.levels });
     if (!res.ok) { saveProgress(null); go('intro'); return; }
     A.result = res; A.resume = { li: p.li, mi: p.mi }; go('learn');
   }
@@ -1091,4 +1157,6 @@
   window.__cubo = { A: A, go: go, PUZZLES: PUZZLES, classify: classify, colorNameOf: colorNameOf, Cube3D: Cube3D, C5: C5, moveHow: moveHow };
   if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(function (d) { boot(d); });
   else boot(null);
+  booted = true;
+  if (isTV()) { var f0 = app.querySelector('.pcard.last, .btn.primary'); if (f0) f0.focus(); }
 })();

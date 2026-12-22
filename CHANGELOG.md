@@ -124,3 +124,17 @@ Ejecutar tras cada cambio relevante:
 - El recuadro de encuadre de las fotos una por una ya no se sale de la tarjeta (también en el 3x3).
 - Código: `src/solver5.js` (`CuboSolver5`, misma API que `CuboSolver`); en `src/app.js`, `eng()` y `size()` eligen motor y tamaño según el cubo.
 - Comprobaciones nuevas: `node test/solver5.test.js 200` (resuelve siempre, no rompe centros ni aristas ya hechos, textos completos) y `python3 test/e2e_5x5.py` (animaciones, fotos, recorrido completo, seguir a medias, niveles). Funciones clave: `CuboSolver5.solve`, `reduction`, `planCenters`, `planEdges`, `lessonsParity`, `courseStages`, `loadProgress`, `parseMove`.
+
+## v2.7 · Rediseño para móvil, tablet, ordenador y tele
+- Pantalla de aprender: el cubo, el movimiento que toca y el botón «Hacer este movimiento» están siempre a la vista. La barra de abajo ya no repite acciones: un botón principal y, debajo, lección anterior, Deshacer, Ver bloque y lección siguiente. Todo lo demás (más detalle, qué se hace en este paso, el porqué, todos los movimientos, ayuda y ajustes) va plegado y recuerda si lo dejaste abierto. Los textos y algoritmos son los mismos.
+- Tablet, ordenador y móvil en horizontal: dos columnas, con el cubo grande a un lado y la explicación al otro. En Colores, las caras a un lado y la paleta con «Resolver y enseñarme» al otro; en el móvil, paleta y botón van fijos abajo.
+- Modo tele: letra grande, tema oscuro, márgenes de seguridad y foco amarillo. Se activa solo en teles conocidas y se puede encender desde el menú en pantallas anchas («Verlo en una tele»).
+- Teclado y mando: las flechas mueven el foco al control más cercano, el foco no se pierde entre movimientos y cada cara de la revisión es una sola parada del tabulador.
+- Salida desde cualquier pantalla: botón de volver en la cabecera (del tutor se vuelve a los colores) y el logo lleva al menú. Sustituye a «Cambiar de cubo», «Inicio» y «Volver a las fotos».
+- El 3x3 también guarda por dónde vas y ofrece «Seguir donde lo dejé» (antes solo el 5x5).
+- Fotos: progreso «Leyendo foto n de 6» y aviso claro cuando una foto no se puede abrir.
+- La pieza resaltada lleva un marco blanco en vez de un brillo, que manchaba los colores de al lado.
+- Un paso que se salta porque ya está hecho no sale en verde antes de llegar a él.
+- Menú: los cubos disponibles son grandes y los «Próximamente» van en una lista pequeña.
+- Código: tokens de color, letra, espacio y radio al principio de `src/style.css`; en `src/app.js`, `ico`, `keepFocus`, `isTV`/`setTV`, `progKey`, `fold` y `.dock` (lo que toca ahora, no se vuelve a crear).
+- Comprobación nueva: `python3 test/e2e_ux.py` (8 tamaños de pantalla, teclado, tele, fotos rotas, progreso del 3x3).

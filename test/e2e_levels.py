@@ -16,7 +16,7 @@ async def main():
             if not await pg.evaluate("document.querySelector('.more').open"): await pg.click('.more summary')
         await openmore()
         t0 = await pg.inner_text('.levelrow')
-        n0 = await pg.locator('.lesson .coach .lbl').first.inner_text() if await pg.locator('.coach').count() else ''
+        n0 = await pg.locator('.coach .lbl').first.inner_text() if await pg.locator('.coach').count() else ''
         # ir a un paso intermedio (3) y marcarlo como dominado
         await pg.click('.stepper .st-bar button[aria-label^="Ir al paso 3"]'); await pg.wait_for_timeout(300)
         await openmore()
@@ -25,7 +25,7 @@ async def main():
         t1 = await pg.inner_text('.levelrow')
         kick = await pg.inner_text('.lesson .lhead .kicker')
         print('antes:', t0.replace('\n',' | ')); print('después:', t1.replace('\n',' | ')); print(kick)
-        labs = await pg.locator('.lesson .coach .lbl').all_inner_texts()
+        labs = await pg.locator('.coach .lbl').all_inner_texts()
         print('bloque actual:', labs[:1])
         # revertir
         await openmore(); await pg.click('text=Volver al método para aprender'); await pg.wait_for_timeout(500)
