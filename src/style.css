@@ -307,3 +307,5 @@ html.tv .stk:focus-visible { outline: .3rem solid var(--focus); outline-offset: 
 html.tv .scr-learn > .stage3d { --H: min(calc(90vh - 5rem), 42vw); }
 html.tv .scr-review { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 html.tv .scr-review > .faces-edit { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.top .lost { margin-left: auto; white-space: nowrap; }
+@media (max-width: 419px) { .scr-learn .brand span { display: none; } }

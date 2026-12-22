@@ -327,6 +327,8 @@ html.tv .stk:focus-visible { outline: .3rem solid var(--focus); outline-offset: 
 html.tv .scr-learn > .stage3d { --H: min(calc(90vh - 5rem), 42vw); }
 html.tv .scr-review { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 html.tv .scr-review > .faces-edit { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.top .lost { margin-left: auto; white-space: nowrap; }
+@media (max-width: 419px) { .scr-learn .brand span { display: none; } }
 
 </style>
 </head>
@@ -1825,7 +1827,8 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     learnMode: true,
     marks: {},
     levels: {},
-    result: null
+    result: null,
+    fix: null // guía en pausa mientras se corrigen los colores a mitad (ver openFix)
   };
   function loadMarks() { try { return JSON.parse(localStorage.getItem('cubotutor.fast') || '{}') || {}; } catch (e) { return {}; } }
   function saveMarks() { try { localStorage.setItem('cubotutor.fast', JSON.stringify(A.marks)); } catch (e) { /* sin almacenamiento */ } }
@@ -1936,16 +1939,18 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
   /* ---------------------------------------------------------- cabecera/nav */
   var SCREENS = ['capture', 'review', 'learn'];
   function header() {
-    var BACK = { intro: ['home', 'Cubos'], capture: ['intro', 'Inicio'], review: [null, A.fromPhotos ? 'Fotos' : 'Inicio'], learn: ['review', 'Colores'] };
+    var BACK = { intro: ['home', 'Cubos'], capture: A.fix ? ['review', 'Colores'] : ['intro', 'Inicio'], review: A.fix ? ['learn', 'Guía'] : [null, A.fromPhotos ? 'Fotos' : 'Inicio'], learn: ['review', 'Colores'] };
     var lab = { capture: 'Fotos', review: 'Colores', learn: 'Aprende' }, idx = SCREENS.indexOf(A.screen), bk = BACK[A.screen];
     var to = bk && (bk[0] || (A.fromPhotos ? 'capture' : 'intro'));
     return h('header', { class: 'top' },
-      bk ? h('button', { class: 'back', type: 'button', 'aria-label': 'Volver a ' + { home: 'elegir cubo', intro: 'la pantalla de inicio', capture: 'las fotos', review: 'los colores' }[to], onclick: function () { go(to); } }, ico('back'), bk[1]) : null,
+      bk ? h('button', { class: 'back', type: 'button', 'aria-label': 'Volver a ' + { home: 'elegir cubo', intro: 'la pantalla de inicio', capture: 'las fotos', review: 'los colores', learn: 'la guía sin cambiar nada' }[to], onclick: function () { if (A.screen === 'learn') A.toColors(); else if (to === 'learn') closeFix(); else go(to); } }, ico('back'), bk[1]) : null,
       h('button', { class: 'brand', type: 'button', 'aria-label': 'Cubo Tutor: ir al menú de cubos', onclick: function () { go('home'); } }, h('i', { 'aria-hidden': 'true' }, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return h('b', { style: 'background:' + ['#f5f5f0', '#d62a1f', '#1da252', '#f7cf1e', '#f58220', '#1f5fd1', '#f5f5f0', '#1da252', '#d62a1f'][n - 1] }); })), h('span', { text: 'Cubo Tutor' })),
-      idx >= 0 && A.screen !== 'learn' ? h('div', { class: 'steps', role: 'group', 'aria-label': 'Fase ' + (idx + 1) + ' de 3: ' + lab[A.screen] }, SCREENS.map(function (s, i) { return h('span', { class: i === idx ? 'on' : '' }, String(i + 1), h('b', { text: ' ' + lab[s] })); })) : null);
+      idx >= 0 && A.screen !== 'learn' ? h('div', { class: 'steps', role: 'group', 'aria-label': 'Fase ' + (idx + 1) + ' de 3: ' + lab[A.screen] }, SCREENS.map(function (s, i) { return h('span', { class: i === idx ? 'on' : '' }, String(i + 1), h('b', { text: ' ' + lab[s] })); })) : null,
+      A.screen === 'learn' ? h('button', { class: 'btn small lost', type: 'button', 'aria-label': 'Me he liado: mi cubo no está así. Volver a indicar los colores', onclick: function () { A.toColors(); } }, 'Me he liado') : null);
   }
   function go(screen, keep) {
     if (A.leave) { A.leave(); A.leave = null; }
+    if (screen === 'home' || screen === 'intro') A.fix = null;
     A.screen = screen;
     clear(app); app.className = 'app scr-' + screen;
     app.appendChild(header());
@@ -2250,7 +2255,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     var E = eng(), sz = size(), per = sz * sz, mid = (per - 1) / 2;
     var statusBox = h('div', { class: 'status', role: 'status' });
     var palette = h('div', { class: 'palette', role: 'group', 'aria-label': 'Colores para pintar' });
-    var solveBtn = h('button', { class: 'btn primary', type: 'button', onclick: startLearn }, 'Resolver y enseñarme');
+    var solveBtn = h('button', { class: 'btn primary', type: 'button', onclick: startLearn }, A.fix ? 'Seguir desde aquí' : 'Resolver y enseñarme');
     var facesBox = h('div', { class: 'faces-edit' + (sz === 5 ? ' big' : '') });
     var methodNote = h('p', { class: 'muted small' });
     var mBtns = [[true, 'Para aprender'], [false, 'Camino corto']].map(function (m) {
@@ -2314,10 +2319,14 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
       });
     }
     app.appendChild(h('section', { class: 'plain rhead' },
-      h('h2', { text: 'Revisa los colores' }),
-      h('p', { class: 'muted', text: A.fromPhotos ? 'Compara cada cara con tu cubo. Elige un color de la paleta y toca las pegatinas que estén mal. Si una cara salió girada, usa su botón de girar.' : 'Elige un color de la paleta y toca las pegatinas para pintarlas igual que tu cubo. Los centros no se pueden cambiar.' }),
+      h('h2', { text: A.fix ? 'Revisa los colores de ahora' : 'Revisa los colores' }),
+      A.fix ? h('p', { class: 'hold', text: 'Sujeta el cubo con el centro ' + nm('U') + ' arriba y el ' + nm('F') + ' delante.' }) : null,
+      h('p', { class: 'muted', text: A.fix && !A.fromPhotos ? 'Así debería estar tu cubo en este punto de la guía. Elige un color de la paleta y pinta las pegatinas que en el tuyo sean distintas. Si hay muchas, es más rápido hacer fotos nuevas.' : A.fromPhotos ? 'Compara cada cara con tu cubo. Elige un color de la paleta y toca las pegatinas que estén mal. Si una cara salió girada, usa su botón de girar.' : 'Elige un color de la paleta y toca las pegatinas para pintarlas igual que tu cubo. Los centros no se pueden cambiar.' }),
       A.fromPhotos && A.autoNote ? h('p', { class: 'muted small', text: A.autoNote }) : null,
       A.nameClash ? h('p', { class: 'status err', text: 'No he podido distinguir bien los colores de los centros; uso los nombres estándar. Si tu cubo es distinto, ignora los nombres.' }) : null,
+      A.fix ? h('div', { class: 'row' },
+        h('button', { class: 'btn grow', type: 'button', onclick: function () { A.cap = emptyCap(); A.capMsg = null; go('capture'); } }, 'Hacer 6 fotos nuevas'),
+        h('button', { class: 'btn ghost grow', type: 'button', onclick: closeFix }, 'Volver a la guía sin cambios')) : null,
       statusBox));
     app.appendChild(facesBox);
     app.appendChild(h('section', { class: 'plain ruled ropts' },
@@ -2336,7 +2345,33 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     var res = eng().solve(A.state, { names: A.names, levels: A.levels });
     if (!res.ok) { var box = document.querySelector('.status'); if (box) { box.className = 'status err'; box.textContent = 'No he podido resolver este cubo (' + (res.errors[0].message || res.errors[0].code) + '). Revisa los colores.'; } return; }
     A.result = res;
+    if (A.fix) {
+      // se retoma en la primera lección con movimientos: lo que ya está hecho no se repite
+      var li = res.lessons.findIndex(function (l) { return l.moves.length; });
+      A.fix = null; A.resume = { li: Math.max(0, li), mi: 0 };
+      if (li >= 0) saveProgress(res.lessons[li], li, 0, true);
+    }
     go('learn');
+  }
+  // «Me he liado»: se pausa la guía y se abren los colores tal como debería estar el cubo en este momento.
+  function openFix(state, li, mi) {
+    A.fix = { state: A.state, levels: A.levels, result: A.result, fromPhotos: A.fromPhotos, li: li, mi: mi };
+    A.state = homeState(state); A.fromPhotos = false; A.active = null;
+    go('review');
+  }
+  function closeFix() {
+    var f = A.fix; if (!f) return;
+    A.state = f.state; A.levels = f.levels; A.result = f.result; A.fromPhotos = f.fromPhotos; A.fix = null;
+    A.resume = { li: f.li, mi: f.mi }; go('learn');
+  }
+  // el mismo cubo, sujeto con el blanco arriba y el verde delante (la guía a veces lo tiene girado)
+  function homeState(st) {
+    var E = eng(), per = size() * size(), mid = (per - 1) / 2, tops = ['', 'x', "x'", 'x2', 'z', "z'"], turns = ['', 'y', "y'", 'y2'];
+    for (var i = 0; i < 6; i++) for (var j = 0; j < 4; j++) {
+      var t = E.applyAlg(st, tops[i] + ' ' + turns[j]);
+      if (t[mid] === 'U' && t[2 * per + mid] === 'F') return t;
+    }
+    return st.slice();
   }
 
   /* ------------------------------------------------------------- cubo 3D */
@@ -2764,6 +2799,13 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
       renderCube();
       saveProgress(l, L.li, L.mi);
     }
+    function toColors() {
+      stop();
+      if (L.busy) { setTimeout(toColors, 60); return; } // que acabe el giro en curso
+      if (A.screen !== 'learn' || A.toColors !== toColors) return;
+      if (!lessons[L.li]) go('review'); else openFix(L.state, L.li, L.mi);
+    }
+    A.toColors = toColors;
     function setLevel(n, learn) {
       stop();
       var prev = A.levels[n]; A.levels[n] = learn; A.marks[n] = !learn; if (learn) delete A.marks[n];
@@ -2890,10 +2932,10 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
   }
   // Se guarda por dónde vas en cada cubo para poder seguir otro día.
   function progKey() { return 'cubotutor.progress' + size(); }
-  function saveProgress(l, li, mi) {
+  function saveProgress(l, li, mi, force) {
     try {
       if (!l) localStorage.removeItem(progKey());
-      else if (li || mi) localStorage.setItem(progKey(), JSON.stringify({ state: A.state.join(''), names: A.names, levels: A.levels, li: li, mi: mi, stage: l.stage }));
+      else if (li || mi || force) localStorage.setItem(progKey(), JSON.stringify({ state: A.state.join(''), names: A.names, levels: A.levels, li: li, mi: mi, stage: l.stage }));
     } catch (e) { /* sin almacenamiento */ }
   }
   function loadProgress() {

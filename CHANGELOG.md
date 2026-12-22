@@ -138,3 +138,10 @@ Ejecutar tras cada cambio relevante:
 - Menú: los cubos disponibles son grandes y los «Próximamente» van en una lista pequeña.
 - Código: tokens de color, letra, espacio y radio al principio de `src/style.css`; en `src/app.js`, `ico`, `keepFocus`, `isTV`/`setTV`, `progKey`, `fold` y `.dock` (lo que toca ahora, no se vuelve a crear).
 - Comprobación nueva: `python3 test/e2e_ux.py` (8 tamaños de pantalla, teclado, tele, fotos rotas, progreso del 3x3).
+
+## v2.8 · «Me he liado»: volver a indicar los colores a mitad
+- En el tutor del 3x3 y del 5x5 hay arriba, siempre a mano, un botón «Me he liado». Abre los colores tal como debería estar el cubo en ese momento, sujeto con el blanco arriba y el verde delante, para pintar solo lo que sea distinto o hacer 6 fotos nuevas.
+- «Seguir desde aquí» recalcula la guía desde el cubo real y entra en la primera lección que tenga movimientos: lo que ya está hecho no se repite. El progreso guardado pasa a ser el nuevo.
+- «Volver a la guía sin cambios» deja todo como estaba, en el mismo movimiento.
+- El botón «Colores» de la cabecera del tutor hace lo mismo: antes enseñaba la mezcla del principio, que a mitad ya no servía.
+- Código: `openFix`, `closeFix`, `homeState`, `toColors` en `src/app.js`. Comprobación nueva: `python3 test/e2e_fix.py`.
