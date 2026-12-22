@@ -113,3 +113,14 @@ Ejecutar tras cada cambio relevante:
 - Tests e2e: abren la página y eligen el 3x3 en el menú; ya no dependen de una ruta fija (usan la carpeta del repositorio).
 - La tarjeta "Instalar" (v2.4) sale también en el menú.
 - Comprobaciones clave añadidas: `PUZZLES`, `buildHome`, `buildIntro`, `installCard` (grep en `src/`); todos los e2e pasan por el menú.
+
+## v2.6 · Cubo 5x5
+- El menú incluye el 5x5, disponible. Se resuelve por reducción en 12 pasos: centro blanco, centro amarillo, centros de los lados, juntar las aristas, paridad (solo cuando toca) y los 7 pasos del 3x3 de siempre, con sus mismos textos, dibujos y niveles («Ya lo domino» se comparte con el 3x3).
+- Centros con una sola receta para las seis caras: subir una columna, apartarla y bajarla (`Rw U2 Rw'`). Primero la cruz del centro y luego sus esquinas; si falta una sola esquina, `Rw U Rw' U Rw U2 Rw'`. El centro que se trabaja está siempre arriba.
+- Aristas: rebanar (`Uw`/`Dw`), guardar la pareja (`R U' R'`) o voltearla en su sitio (`R U R' F R' F' R`) y deshacer la rebanada. Siempre delante a la derecha.
+- Cada lección resalta las piezas que entran y las sigue mientras se mueven. Los giros de dos y tres capas se explican con palabras y salen en «Cómo leer los movimientos».
+- Fotos, revisión de colores, giro automático de caras, colores a mano y cubo de ejemplo funcionan también con 25 pegatinas por cara. La validación comprueba además las alas y las piezas de centro.
+- El 5x5 guarda por dónde vas y al volver ofrece «Seguir donde lo dejé».
+- El recuadro de encuadre de las fotos una por una ya no se sale de la tarjeta (también en el 3x3).
+- Código: `src/solver5.js` (`CuboSolver5`, misma API que `CuboSolver`); en `src/app.js`, `eng()` y `size()` eligen motor y tamaño según el cubo.
+- Comprobaciones nuevas: `node test/solver5.test.js 200` (resuelve siempre, no rompe centros ni aristas ya hechos, textos completos) y `python3 test/e2e_5x5.py` (animaciones, fotos, recorrido completo, seguir a medias, niveles). Funciones clave: `CuboSolver5.solve`, `reduction`, `planCenters`, `planEdges`, `lessonsParity`, `courseStages`, `loadProgress`, `parseMove`.

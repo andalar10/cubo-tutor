@@ -1,6 +1,6 @@
 # Cubo Tutor
 
-PWA en español para aprender a resolver el cubo de Rubik 3x3 por capas (método de principiantes en 7 pasos), a partir de fotos de las 6 caras. Cubo 3D animado, explicación de cada movimiento y de por qué se hace.
+PWA en español para aprender a resolver el cubo de Rubik 3x3 por capas (método de principiantes en 7 pasos) y el 5x5 por reducción (12 pasos, los 7 últimos son los del 3x3), a partir de fotos de las 6 caras. Cubo 3D animado, explicación de cada movimiento y de por qué se hace.
 
 - Sin frameworks ni dependencias: un único `index.html` generado con `node build.js` a partir de `src/`.
 - PWA: `manifest.webmanifest`, `sw.js` (funciona sin conexión; se regenera en cada build con una versión nueva) e `icons/` (`python3 tools/make_icons.py`).
@@ -10,6 +10,8 @@ PWA en español para aprender a resolver el cubo de Rubik 3x3 por capas (método
 ```
 node build.js                 # regenera index.html y sw.js
 node test/solver.test.js 500  # pruebas del solucionador (mezclas aleatorias)
+node test/solver5.test.js 200  # lo mismo para el 5x5
+python3 test/e2e_5x5.py       # 5x5 completo en el navegador
 python3 test/e2e_auto.py      # fotos barajadas y giradas -> estado correcto (Playwright + Chrome)
 python3 test/e2e_coach.py     # recorre los 7 pasos del tutor
 ```

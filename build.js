@@ -5,6 +5,7 @@ var out = r('index.template.html')
   .replace('/*__CSS__*/', function () { return r('style.css'); })
   .replace('/*__INSTALL__*/', function () { return r('install-prompt.js'); })
   .replace('/*__SOLVER__*/', function () { return r('solver.js'); })
+  .replace('/*__SOLVER5__*/', function () { return r('solver5.js'); })
   .replace('/*__APP__*/', function () { return r('app.js'); });
 fs.writeFileSync(path.join(__dirname, 'index.html'), out);
 var ver = require('crypto').createHash('sha1').update(out).digest('hex').slice(0, 10);
