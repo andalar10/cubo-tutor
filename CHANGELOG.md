@@ -145,3 +145,14 @@ Ejecutar tras cada cambio relevante:
 - «Volver a la guía sin cambios» deja todo como estaba, en el mismo movimiento.
 - El botón «Colores» de la cabecera del tutor hace lo mismo: antes enseñaba la mezcla del principio, que a mitad ya no servía.
 - Código: `openFix`, `closeFix`, `homeState`, `toColors` en `src/app.js`. Comprobación nueva: `python3 test/e2e_fix.py`.
+
+## v2.9 · Cubo 4x4
+- El menú incluye el 4x4, disponible. Mismo planteamiento que el 5x5: se reduce a un 3x3 y se termina con los 7 pasos de siempre, con sus mismos textos, dibujos y niveles («Ya lo domino» se comparte entre los tres cubos). Son 13 pasos: centro blanco, centro amarillo, centros de los lados, juntar las aristas, los pasos 1 a 3 del 3x3, paridad de la cruz, pasos 4 y 5, paridad de las esquinas y pasos 6 y 7.
+- Las dos paridades se enseñan cuando se ven en el cubo, no antes: la de la cruz si arriba hay 1 o 3 aristas bien orientadas (con dibujos), y la de las esquinas si hay justo dos en su sitio. Si no salen, el paso se salta.
+- Centros con la misma receta del 5x5 (`Rw U2 Rw'`; para una sola pieza, `Rw U Rw' U Rw U2 Rw'`). Como el 4x4 no tiene centros fijos, se explica dónde va cada color y cómo comprobarlo con una esquina.
+- Aristas: rebanar siempre por arriba (`Uw`), guardar (`R U' R'`) y deshacer. Las dos últimas se arreglan juntas con `R U R' F R' F' R`.
+- Paridad de la cruz: el mismo algoritmo que la del 5x5 con un solo giro distinto. Paridad de las esquinas: `Rw2 F2 U2 Rw2 R2 U2 F2 Rw2`, que se lee igual al revés; después se recolocan las aristas.
+- Fotos en cualquier orden y giro: sin centro que mirar, la app prueba cómo encajan las 6 caras hasta que todas las esquinas y aristas son posibles. En la revisión se pueden pintar las 16 pegatinas de cada cara.
+- La postura del 4x4 se indica con una esquina (blanco-verde-rojo arriba, delante a la derecha), también en «Me he liado».
+- Código: `src/solver4.js` (`CuboSolver4`, misma API que los otros); `CuboSolver.solveSteps` resuelve un tramo de pasos del 3x3; en `src/app.js`, `lastStep`, `base3`, `from3`, `own`/`stepInfo`, `classifyFree`, `holdText`, `courseStages4`.
+- Comprobaciones nuevas: `node test/solver4.test.js 600` y `python3 test/e2e_4x4.py`; `e2e_fix.py` incluye el 4x4. Funciones clave: `CuboSolver4.solve`, `arrange`, `home`, `planCenters`, `planEdges`, `lessonCrossParity`, `lessonsCornerParity`.

@@ -58,7 +58,7 @@ async def main():
                 await pg.keyboard.press(keys[i%len(keys)])
             return await pg.evaluate(js)
         T="document.activeElement.textContent.includes('%s')"
-        await pg.keyboard.press('ArrowRight'); ok('flecha derecha: 5x5', await pg.evaluate(T%'5x5')); await pg.keyboard.press('ArrowLeft'); await pg.keyboard.press('Enter')
+        await pg.keyboard.press('ArrowRight'); ok('flecha derecha: 4x4', await pg.evaluate(T%'4x4')); await pg.keyboard.press('ArrowLeft'); await pg.keyboard.press('Enter')
         ok('mando llega a Cubo de ejemplo', await until(T%'Cubo de ejemplo',['ArrowRight','ArrowDown'])); await pg.keyboard.press('Enter')
         ok('mando llega a Resolver', await until(T%'Resolver y',['ArrowDown','ArrowRight'])); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
         ok('mando en la acción','go' in await pg.evaluate(ACT)); ok('foco de tele bien visible', await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--focus').trim()==='#ffd84a'")); ok('letra de tele', await pg.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)>=24"))

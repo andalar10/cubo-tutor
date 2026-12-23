@@ -853,6 +853,13 @@
     return { ok: true, lessons: S.lessons, totalMoves: total, finalState: S.state };
   }
 
+  // Tramo de pasos (de from a to) sin validar el cubo entero: lo usa el 4x4, que puede llegar a la última capa con paridad.
+  function solveSteps(state, opts, from, to) {
+    var S = new Session(state, opts.names || NAMES_DEFAULT); S.allLearn = !!opts.learn; S.levels = opts.levels || null;
+    [S.isLearn(1) ? stage1Learn : stage1, stage2, stage3, stage4, stage5, stage6, stage7].slice(from - 1, to).forEach(function (f) { f(S); });
+    return { lessons: S.lessons, state: S.state };
+  }
+
   function scramble(n, rnd) {
     rnd = rnd || Math.random;
     var s = solvedState(), alg = [], last = '', faces = ['U', 'R', 'F', 'D', 'L', 'B'], mods = ['', "'", '2'];
@@ -870,6 +877,6 @@
     applyMove: applyMove, applyAlg: applyAlg, parseAlg: parseAlg, invertAlg: invertAlg, invertToken: invertToken,
     solvedState: solvedState, isSolved: isSolved, fromString: fromString, toString: toString,
     validate: validate, autoFixRotations: autoFixRotations, autoFixBest: autoFixBest, pieceScore: pieceScore, rotateFaceBlock: rotateFaceBlock,
-    solve: solve, scramble: scramble, whereES: whereES
+    solve: solve, solveSteps: solveSteps, cornersPlaced: cornersPlaced, upEdgesUp: upEdgesUp, topMask: topMask, scramble: scramble, whereES: whereES
   };
 });

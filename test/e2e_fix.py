@@ -1,4 +1,4 @@
-"""«Me he liado»: colores del momento, corregir y seguir, cancelar, fotos nuevas y progreso, en 3x3 y 5x5."""
+"""«Me he liado»: colores del momento, corregir y seguir, cancelar, fotos nuevas y progreso, en 3x3, 4x4 y 5x5."""
 import os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import asyncio, glob
 from playwright.async_api import async_playwright
@@ -6,13 +6,13 @@ fails=[]; SHOTS=ROOT+'/shots'; os.makedirs(SHOTS,exist_ok=True)
 def ok(n,c,x=''):
     print('OK ' if c else 'MAL',n,'' if c else x)
     if not c: fails.append(n)
-ENG="const A=__cubo.A,E=A.puzzle==='5x5'?__cubo.C5:CuboSolver,k=A.puzzle==='5x5'?5:3;"
+ENG="const A=__cubo.A,E=__cubo.eng(),k=+A.puzzle[0];"
 # ¿mismo cubo salvo postura?
 SAME="(a,b)=>{"+ENG+"for(const t of ['','x',\"x'\",'x2','z',\"z'\"])for(const y of ['','y',\"y'\",'y2'])if(E.applyAlg(a.split(''),t+' '+y).join('')===b)return true;return false}"
 async def run(b,puz,frac):
     pg=await (await b.new_context(viewport={'width':390,'height':844})).new_page(); pg.on('pageerror',lambda e:ok(puz+' sin errores',False,str(e)))
     await pg.goto('file://'+ROOT+'/index.html'); await pg.click(f'[data-puzzle="{puz}"]'); await pg.click('text=Cubo de ejemplo'); await pg.click('text=Resolver y enseñarme')
-    P="localStorage.getItem('cubotutor.progress'+"+('5' if puz=='5x5' else '3')+")"
+    P="localStorage.getItem('cubotutor.progress'+"+puz[0]+")"
     # colocarse a mitad de una lección avanzada con el progreso guardado
     await pg.evaluate("f=>{"+ENG+"const ls=A.result.lessons;let i=Math.floor(ls.length*f);while(ls[i].moves.length<3)i++;localStorage.setItem('cubotutor.progress'+k,JSON.stringify({state:A.state.join(''),names:A.names,levels:A.levels,li:i,mi:2,stage:ls[i].stage}))}",frac)
     await pg.reload(); await pg.click(f'[data-puzzle="{puz}"]'); await pg.click('text=Seguir donde lo dejé'); prog=await pg.evaluate(P)
@@ -28,7 +28,7 @@ async def run(b,puz,frac):
     await pg.click('.dock .go'); await pg.click('.back'); await pg.wait_for_selector('text=Revisa los colores de ahora'); ok(f'{puz} {frac}: la cabecera abre lo mismo',True)
     # el cubo real lleva un giro equivocado
     await pg.click('.back'); await pg.click('.lost'); real=await pg.evaluate("()=>{"+ENG+"return E.applyAlg(A.state,\"R U F'\").join('')}")
-    diff=await pg.evaluate("r=>[...r].map((c,i)=>[i,c]).filter(([i,c])=>__cubo.A.state[i]!==c)",real); per=25 if puz=='5x5' else 9; pos=[0,2,1,5,4,3]
+    diff=await pg.evaluate("r=>[...r].map((c,i)=>[i,c]).filter(([i,c])=>__cubo.A.state[i]!==c)",real); per=int(puz[0])**2; pos=[0,2,1,5,4,3]
     for c in 'URFDLB':
         todo=[i for i,x in diff if x==c]
         if not todo: continue
@@ -48,6 +48,6 @@ async def run(b,puz,frac):
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--use-gl=swiftshader'])
-        await asyncio.gather(*[run(b,z,f) for z,f in [('3x3',.3),('3x3',.75),('5x5',.2),('5x5',.45),('5x5',.8)]]); await b.close()
+        await asyncio.gather(*[run(b,z,f) for z,f in [('3x3',.3),('3x3',.75),('4x4',.15),('4x4',.5),('4x4',.8),('5x5',.2),('5x5',.45),('5x5',.8)]]); await b.close()
     print('TODO OK' if not fails else f'{len(fails)} FALLOS {fails}'); raise SystemExit(bool(fails))
 asyncio.run(main())
