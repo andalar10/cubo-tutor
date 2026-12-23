@@ -156,3 +156,15 @@ Ejecutar tras cada cambio relevante:
 - La postura del 4x4 se indica con una esquina (blanco-verde-rojo arriba, delante a la derecha), también en «Me he liado».
 - Código: `src/solver4.js` (`CuboSolver4`, misma API que los otros); `CuboSolver.solveSteps` resuelve un tramo de pasos del 3x3; en `src/app.js`, `lastStep`, `base3`, `from3`, `own`/`stepInfo`, `classifyFree`, `holdText`, `courseStages4`.
 - Comprobaciones nuevas: `node test/solver4.test.js 600` y `python3 test/e2e_4x4.py`; `e2e_fix.py` incluye el 4x4. Funciones clave: `CuboSolver4.solve`, `arrange`, `home`, `planCenters`, `planEdges`, `lessonCrossParity`, `lessonsCornerParity`.
+
+## v3.0 · 2x2, Pyraminx y Skewb
+- El menú ya no tiene «Próximamente»: el 2x2, el Pyraminx y el Skewb están disponibles con lo mismo que los demás: fotos en cualquier orden o colores a mano, revisión con validación, 3D animado, lecciones por bloques con su porqué, «Ya lo domino», «Me he liado», «Seguir donde lo dejé», modo reto y chuleta.
+- 2x2 en 3 pasos, que son los pasos 2, 6 y 7 del 3x3, con sus mismos algoritmos. El nivel «Ya lo domino» se comparte con el 3x3.
+- Pyraminx en 5 pasos: puntas, centros de la base, aristas de la base (`R U' R'`), colocar las tres últimas aristas (`R' U' R U' R' U' R`; en el método rápido también `R' U R U R' U R`) y darles la vuelta (`R' L R L' U L' U' L`). Admite Pyraminx con los colores en espejo.
+- Skewb en 3 pasos: capa blanca, esquinas amarillas y centros, con un solo algoritmo (`R' L R L'`) para los dos últimos.
+- La postura del 2x2 y del Skewb se indica con la esquina blanco-verde-rojo, como en el 4x4.
+- Si las fotos admiten más de una forma de montar el puzle (pasa a veces en el 2x2 con fotos barajadas), la app lo avisa y pide compararlo.
+- El encuadre de la foto, la revisión y el 3D se dibujan con la forma real de las pegatinas (triángulos en el Pyraminx, rombo y esquinas en el Skewb).
+- Código: `src/puzzle.js` (`CuboPuzzle`: base común), `src/solver2.js` (`CuboSolver2`), `src/pyraminx.js` (`CuboPyraminx`), `src/skewb.js` (`CuboSkewb`); en `src/app.js`, `Poly3D`, `polyFace`, `polyOverlay`, `levelKey` (sustituye a `from3`) y `thing`.
+- Comprobaciones nuevas: `node test/small.test.js 400` y `python3 test/e2e_small.py` (los dos aceptan `2x2`, `pyraminx` o `skewb` para lanzarlos por separado). `e2e_ux.py` espera el 2x2 a la derecha del 3x3 en el menú.
+- Sin probar todavía: fotos de un 2x2, un Pyraminx y un Skewb reales (solo con imágenes generadas).

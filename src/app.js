@@ -1,7 +1,8 @@
-/* Cubo Tutor — interfaz: fotos → colores → tutor 3D. Requiere window.CuboSolver, window.CuboSolver4 y window.CuboSolver5. */
+/* Cubo Tutor — interfaz: fotos → colores → tutor 3D. Requiere CuboSolver (3x3), CuboSolver4, CuboSolver5, CuboPuzzle, CuboSolver2, CuboPyraminx y CuboSkewb. */
 (function () {
   'use strict';
-  var CS = window.CuboSolver, C4 = window.CuboSolver4, C5 = window.CuboSolver5;
+  var CS = window.CuboSolver, C4 = window.CuboSolver4, C5 = window.CuboSolver5, PZ = window.CuboPuzzle;
+  var ENG = { '2x2': window.CuboSolver2, '3x3': CS, '4x4': C4, '5x5': C5, pyraminx: window.CuboPyraminx, skewb: window.CuboSkewb };
   var FACES = CS.FACES; // 'URFDLB'
   var app = document.getElementById('app');
 
@@ -67,21 +68,32 @@
   function loadMarks() { try { return JSON.parse(localStorage.getItem('cubotutor.fast') || '{}') || {}; } catch (e) { return {}; } }
   function saveMarks() { try { localStorage.setItem('cubotutor.fast', JSON.stringify(A.marks)); } catch (e) { /* sin almacenamiento */ } }
   A.marks = loadMarks();
-  // motor y tamaño del cubo elegido: los tres motores tienen la misma API
+  // motor y tamaño del puzle elegido: todos los motores tienen la misma API
   function is4() { return A.puzzle === '4x4'; }
   function is5() { return A.puzzle === '5x5'; }
   function isBig() { return is4() || is5(); } // se reducen a un 3x3
-  function eng() { return is4() ? C4 : is5() ? C5 : CS; }
-  function size() { return is4() ? 4 : is5() ? 5 : 3; }
-  function lastStep() { return is4() ? C4.LAST : is5() ? 12 : 7; }
-  // el 4x4 no tiene centros fijos: la postura se indica con una esquina
+  function eng() { return ENG[A.puzzle]; }
+  function small() { return !!eng().course; } // 2x2, Pyraminx y Skewb: traen su propio curso
+  function isPoly() { return !!eng().POLY; } // sus pegatinas no son una cuadrícula
+  function isPyr() { return A.puzzle === 'pyraminx'; }
+  function freeCenters() { return is4() || A.puzzle === '2x2' || A.puzzle === 'skewb'; } // cubos sin centro que diga qué cara es
+  function size() { return isPoly() ? 1 : +A.puzzle[0]; }
+  function faces() { return eng().FACES; }
+  function per() { return isPoly() ? eng().NF : size() * size(); }
+  function defNames() { return Object.assign({}, eng().NAMES || CS.NAMES_DEFAULT); }
+  function thing() { return isPyr() ? 'Pyraminx' : A.puzzle === 'skewb' ? 'Skewb' : 'cubo'; }
+  function lastStep() { return small() ? eng().LAST : is4() ? C4.LAST : is5() ? 12 : 7; }
+  // nivel de cada paso («Ya lo domino»): los del 3x3 se comparten entre cubos; el Pyraminx y el Skewb tienen los suyos
+  function levelKey(n) { return small() ? eng().LEVEL[n] || 0 : base3(n); }
+  // sin centros fijos, la postura se indica con una esquina
   function holdText() {
-    return is4() ? 'Sujeta el cubo con la esquina ' + nm('U') + '-' + nm('F') + '-' + nm('R') + ' arriba, delante a la derecha: el ' + nm('U') + ' mirando arriba y el ' + nm('F') + ' hacia ti.'
+    return isPyr() ? 'Sujeta el Pyraminx con la punta que no tiene ' + nm('D') + ' arriba y la que no tiene ' + nm('F') + ' detrás. El ' + nm('D') + ' queda en la base.'
+      : freeCenters() ? 'Sujeta el cubo con la esquina ' + nm('U') + '-' + nm('F') + '-' + nm('R') + ' arriba, delante a la derecha: el ' + nm('U') + ' mirando arriba y el ' + nm('F') + ' hacia ti.'
       : 'Sujeta el cubo con el centro ' + nm('U') + ' arriba y el ' + nm('F') + ' delante.';
   }
   function range(n) { var a = []; for (var i = 0; i < n; i++) a.push(i); return a; }
-  function emptyCap() { return { idx: 0, samples: [null, null, null, null, null, null], img: null, zoom: 1, ox: 0, oy: 0 }; }
-  function levelsFromMode() { var lv = {}, n; for (n = 1; n <= 7; n++) lv[n] = A.learnMode ? !A.marks[n] : false; return lv; }
+  function emptyCap() { return { idx: 0, samples: faces().split('').map(function () { return null; }), img: null, zoom: 1, ox: 0, oy: 0 }; }
+  function levelsFromMode() { var lv = {}; range(lastStep()).forEach(function (i) { var k = levelKey(i + 1); if (k) lv[k] = A.learnMode ? !A.marks[k] : false; }); return lv; }
   function dispColor(letter) { return STD[A.names[letter]] || '#888'; }
   function nm(letter) { return A.names[letter] || letter; }
 
@@ -114,18 +126,18 @@
   }
   function labDist(a, b) { var dl = (a[0] - b[0]) * 0.6, da = a[1] - b[1], db = a[2] - b[2]; return dl * dl + da * da + db * db; }
 
-  // 4x4: no hay centro que diga el color de la cara. Se parte de los colores de referencia y se ajustan a la luz de las fotos, 16 pegatinas por color.
+  // Sin centro que diga el color de la cara: se parte de los colores de referencia y se ajustan a la luz de las fotos, las mismas pegatinas por color.
   function classifyFree(samples) {
-    var pts = [], q = samples[0].length, tot = 6 * q, protos = REF_LAB.map(function (c) { return c.slice(); }), assign, i, c;
+    var pts = [], q = samples[0].length, nc = samples.length, tot = nc * q, fs = faces(), names = defNames(), protos = fs.split('').map(function (l) { return REF_BY_NAME[names[l]].slice(); }), assign, i, c;
     samples.forEach(function (f) { f.forEach(function (s) { pts.push(rgb2lab(s.r, s.g, s.b)); }); });
     for (var iter = 0; iter < 8; iter++) {
-      var pairs = [], cnt = [q, q, q, q, q, q]; assign = [];
-      for (i = 0; i < tot; i++) for (c = 0; c < 6; c++) pairs.push([labDist(pts[i], protos[c]), i, c]);
+      var pairs = [], cnt = protos.map(function () { return q; }); assign = [];
+      for (i = 0; i < tot; i++) for (c = 0; c < nc; c++) pairs.push([labDist(pts[i], protos[c]), i, c]);
       pairs.sort(function (a, b) { return a[0] - b[0]; });
       pairs.forEach(function (p) { if (assign[p[1]] === undefined && cnt[p[2]] > 0) { assign[p[1]] = p[2]; cnt[p[2]]--; } });
       protos = protos.map(function (_, k) { var m = [0, 0, 0]; pts.forEach(function (p, j) { if (assign[j] === k) { m[0] += p[0] / q; m[1] += p[1] / q; m[2] += p[2] / q; } }); return m; });
     }
-    return assign.map(function (a) { return FACES[a]; });
+    return assign.map(function (a) { return fs[a]; });
   }
   // muestras RGB de las 6 caras (9 o 25 por cara) -> estado de letras (cada color toma la letra de la cara cuyo centro tiene ese color)
   function classify(samples) {
@@ -160,6 +172,7 @@
   // Reconoce qué cara es cada foto por el color de su centro (esquema estándar: blanco arriba, verde delante)
   var REF_RGB = [[236, 236, 228], [200, 35, 30], [25, 150, 70], [240, 200, 30], [235, 120, 25], [30, 80, 190]]; // U R F D L B
   var REF_LAB = REF_RGB.map(function (c) { return rgb2lab(c[0], c[1], c[2]); });
+  var REF_BY_NAME = {}; FACES.split('').forEach(function (l, i) { REF_BY_NAME[CS.NAMES_DEFAULT[l]] = REF_LAB[i]; });
   function perms6() {
     var out = [];
     (function rec(cur, left) { if (!left.length) { out.push(cur); return; } left.forEach(function (v, i) { rec(cur.concat(v), left.filter(function (_, j) { return j !== i; })); }); })([], [0, 1, 2, 3, 4, 5]);
@@ -180,6 +193,15 @@
   }
   // 6 fotos en cualquier orden y giro -> estado del cubo. Devuelve un texto de error o null.
   function finishCapture(cap) {
+    if (small()) {
+      var a2 = eng().arrange(classifyFree(cap.samples.slice(0, faces().length)));
+      A.state = a2.state; A.names = defNames(); A.nameClash = false; A.fromPhotos = true;
+      if (a2.mirror) { var nl = A.names.L; A.names.L = A.names.R; A.names.R = nl; }
+      A.autoNote = !a2.exact ? 'Algún color no encaja con un ' + thing() + ' real, así que puede haber caras mal colocadas. Mira las pegatinas que parezcan mal y corrígelas. Si hay muchas, repite las fotos con más luz.'
+        : a2.many ? 'Con estas fotos hay más de una forma de montar el ' + thing() + '. Te enseño la más probable: compárala bien con el tuyo. Si no coincide, repite las fotos una por una y en orden.'
+          : 'He colocado y girado cada cara sola, probando hasta que todas las piezas encajan. Aun así, compara con el tuyo antes de seguir.';
+      return null;
+    }
     if (is4()) {
       var a4 = C4.arrange(classifyFree(cap.samples.slice(0, 6)));
       if (a4.dup) return 'Hay dos fotos iguales: parece que una cara está repetida y falta otra. Cambia una de ellas.';
@@ -233,19 +255,19 @@
   }
 
   /* ------------------------------------------------- menú: elegir el cubo */
-  // Catálogo de cubos. Para añadir uno nuevo: ponerlo aquí con ready: true y su pantalla de inicio en PUZZLE_INTRO.
+  // Catálogo de cubos. Para añadir uno nuevo: su motor en ENG (con course, LAST y LEVEL si no se reduce a un 3x3), aquí con ready: true y su texto en INTRO.
   var PUZZLES = [
     { id: '3x3', name: 'Cubo 3x3', sub: 'El clásico de Rubik. Método por capas en 7 pasos.', shape: 'grid', n: 3, ready: true },
-    { id: '2x2', name: 'Cubo 2x2', sub: 'Mini cubo: solo esquinas. Ideal para empezar.', shape: 'grid', n: 2, ready: false },
+    { id: '2x2', name: 'Cubo 2x2', sub: 'Mini cubo: solo esquinas. Tres pasos que ya usas en el 3x3. Ideal para empezar.', shape: 'grid', n: 2, ready: true },
     { id: '4x4', name: 'Cubo 4x4', sub: 'La Venganza de Rubik: sin centros fijos. Juntas piezas y acabas como en el 3x3.', shape: 'grid', n: 4, ready: true },
     { id: '5x5', name: 'Cubo 5x5', sub: 'El del Profesor: juntas centros y aristas y acabas como en el 3x3.', shape: 'grid', n: 5, ready: true },
-    { id: 'pyraminx', name: 'Pyraminx', sub: 'Pirámide de 4 caras con puntas que giran.', shape: 'tri', ready: false },
-    { id: 'skewb', name: 'Skewb', sub: 'Gira en diagonal por las esquinas.', shape: 'skewb', ready: false }
+    { id: 'pyraminx', name: 'Pyraminx', sub: 'Pirámide de 4 caras con puntas que giran. Cinco pasos cortos.', shape: 'tri', ready: true },
+    { id: 'skewb', name: 'Skewb', sub: 'Gira en diagonal por las esquinas. Un solo algoritmo de cuatro giros.', shape: 'skewb', ready: true }
   ];
   function puzzleById(id) { return PUZZLES.filter(function (p) { return p.id === id; })[0] || null; }
   function loadPuzzle() { try { var id = localStorage.getItem('cubotutor.puzzle'); return puzzleById(id) && puzzleById(id).ready ? id : '3x3'; } catch (e) { return '3x3'; } }
   function savePuzzle() { try { localStorage.setItem('cubotutor.puzzle', A.puzzle); } catch (e) { /* sin almacenamiento */ } }
-  A.puzzle = loadPuzzle();
+  A.puzzle = loadPuzzle(); A.names = defNames(); A.cap = emptyCap();
   var PCOL = ['#f5f5f0', '#d62a1f', '#1da252', '#f7cf1e', '#f58220', '#1f5fd1'];
   function puzzleIcon(p) {
     if (p.shape === 'grid') {
@@ -270,7 +292,7 @@
   }
   function choosePuzzle(p) {
     if (!p.ready) return;
-    if (A.puzzle !== p.id) { A.puzzle = p.id; A.state = null; A.cap = emptyCap(); }
+    if (A.puzzle !== p.id) { A.puzzle = p.id; A.state = null; A.names = defNames(); A.active = null; A.cap = emptyCap(); }
     savePuzzle(); go('intro');
   }
   function pcard(p) {
@@ -299,29 +321,35 @@
       h('p', { class: 'muted', text: 'Ponla en la pantalla de inicio y úsala como una app, también sin conexión.' }),
       h('button', { class: 'btn', onclick: function () { PWAInstall.open(); } }, 'Instalar Cubo Tutor')));
   }
+  // portada de los puzles con curso propio: título, resumen y camino
+  var INTRO = {
+    '2x2': ['Aprende a resolver el 2x2 con lo que ya sabes', 'El 2x2 es un 3x3 que solo tiene esquinas. Se resuelve con tres de tus pasos de siempre y no hay ningún algoritmo nuevo.', ['La capa blanca, esquina a esquina.', 'Las esquinas de arriba, cada una en su sitio.', 'Las esquinas de arriba, giradas hasta el final.']],
+    pyraminx: ['Aprende a resolver el Pyraminx tú solo', 'Se hace por capas, como el cubo: primero la base y luego lo de arriba. Los dos primeros pasos se ven a simple vista y solo hay dos algoritmos que memorizar.', ['Puntas y centros: un giro cada uno.', 'Las tres aristas de la base: subir, meter y bajar.', 'Las tres aristas de arriba: primero su sitio y después su giro.']],
+    skewb: ['Aprende a resolver el Skewb tú solo', 'Parece el más raro y es de los más cortos: una capa que se razona y un solo algoritmo de cuatro giros que se repite hasta el final.', ['La capa blanca, pieza a pieza.', 'Las cuatro esquinas amarillas, con el algoritmo.', 'Los centros, con el mismo algoritmo repetido.']]
+  };
   function buildIntro() {
     var pz = puzzleById(A.puzzle) || PUZZLES[0], saved = loadProgress();
     app.appendChild(h('div', { class: 'pchosen' },
       puzzleIcon(pz), h('span', { text: pz.name })));
     if (saved) app.appendChild(h('section', { class: 'card resume' },
-      h('h3', { text: 'Tienes un ' + A.puzzle + ' a medias' }),
+      h('h3', { text: 'Tienes un ' + pz.name.replace('Cubo ', '') + ' a medias' }),
       h('p', { class: 'muted', text: 'Paso ' + saved.stage + ' de ' + lastStep() + ': ' + fullOf(saved.stage) + '.' }),
       h('button', { class: 'btn primary', onclick: function () { resumeProgress(saved); } }, 'Seguir donde lo dejé')));
     app.appendChild(h('section', { class: 'card hero' },
-      h('h1', { text: isBig() ? 'Aprende a resolver el cubo ' + A.puzzle + ' con lo que ya sabes' : 'Aprende a resolver el cubo 3x3 tú solo' }),
-      h('p', { class: 'muted', text: isBig() ? 'Primero juntas los centros y las aristas. Cuando están, tu ' + A.puzzle + ' se comporta como un 3x3 y lo terminas con los 7 pasos de siempre.' + (is4() ? ' Solo hay dos sorpresas, las paridades, y te avisamos cuando salgan.' : '') : 'Fotografía tu cubo, la app lee los colores y te enseña el método por capas en 7 pasos, con el cubo en 3D y cada movimiento explicado.' }),
+      h('h1', { text: small() ? INTRO[A.puzzle][0] : isBig() ? 'Aprende a resolver el cubo ' + A.puzzle + ' con lo que ya sabes' : 'Aprende a resolver el cubo 3x3 tú solo' }),
+      h('p', { class: 'muted', text: small() ? INTRO[A.puzzle][1] : isBig() ? 'Primero juntas los centros y las aristas. Cuando están, tu ' + A.puzzle + ' se comporta como un 3x3 y lo terminas con los 7 pasos de siempre.' + (is4() ? ' Solo hay dos sorpresas, las paridades, y te avisamos cuando salgan.' : '') : 'Fotografía tu cubo, la app lee los colores y te enseña el método por capas en 7 pasos, con el cubo en 3D y cada movimiento explicado.' }),
       h('ol', { class: 'how' },
-        h('li', null, h('span', { text: 'Haces 6 fotos, una por cada cara, en el orden que quieras. La app reconoce cada cara y su giro sola.' })),
+        h('li', null, h('span', { text: isPyr() ? 'Haces 4 fotos, una por cada cara, en el orden que quieras. La app coloca cada cara sola.' : 'Haces 6 fotos, una por cada cara, en el orden que quieras. La app reconoce cada cara y su giro sola.' })),
         h('li', null, h('span', { text: 'Compruebas los colores y corriges los que se hayan leído mal.' })),
-        h('li', null, h('span', { text: 'Sigues los pasos en la pantalla mientras mueves tu cubo real. Tú decides el ritmo.' }))),
+        h('li', null, h('span', { text: 'Sigues los pasos en la pantalla mientras mueves tu ' + thing() + ' real. Tú decides el ritmo.' }))),
       h('div', { class: 'row' },
         h('button', { class: 'btn primary grow', onclick: function () { A.fromPhotos = true; go('capture'); } }, 'Empezar con fotos'),
-        h('button', { class: 'btn grow', onclick: function () { A.fromPhotos = false; A.names = Object.assign({}, CS.NAMES_DEFAULT); A.state = eng().solvedState(); go('review'); } }, 'Poner los colores a mano'))));
-    if (isBig()) app.appendChild(h('section', { class: 'card' }, h('h3', { text: 'El camino' }), planBig()));
+        h('button', { class: 'btn grow', onclick: function () { A.fromPhotos = false; A.names = defNames(); A.state = eng().solvedState(); go('review'); } }, 'Poner los colores a mano'))));
+    if (isBig() || small()) app.appendChild(h('section', { class: 'card' }, h('h3', { text: 'El camino' }), small() ? h('ol', { class: 'how' }, INTRO[A.puzzle][2].map(function (t) { return h('li', null, h('span', { text: t })); })) : planBig()));
     app.appendChild(h('section', { class: 'card' },
-      h('h3', { text: 'Probar sin cubo' }),
-      h('p', { class: 'muted', text: 'Carga un cubo mezclado al azar para ver cómo funciona el tutor.' }),
-      h('button', { class: 'btn', onclick: function () { A.fromPhotos = false; A.names = Object.assign({}, CS.NAMES_DEFAULT); A.state = eng().scramble(isBig() ? 60 : 22).state; go('review'); } }, 'Cubo de ejemplo')));
+      h('h3', { text: 'Probar sin ' + thing() }),
+      h('p', { class: 'muted', text: 'Carga un ' + thing() + ' mezclado al azar para ver cómo funciona el tutor.' }),
+      h('button', { class: 'btn', onclick: function () { A.fromPhotos = false; A.names = defNames(); A.state = eng().scramble(isBig() ? 60 : 22).state; go('review'); } }, isPoly() ? thing() + ' de ejemplo' : 'Cubo de ejemplo')));
     installCard();
   }
 
@@ -334,9 +362,15 @@
     { f: 0, title: 'Cara de arriba', hold: 'Un último giro a la izquierda para volver al verde delante. Inclina la parte de arriba hacia ti para ver la cara BLANCA. En la foto, el lado verde debe quedar abajo.', top: 'azul' },
     { f: 3, title: 'Cara de abajo', hold: 'Con el verde otra vez delante, inclina el cubo hacia atrás para ver la cara AMARILLA. En la foto, el lado verde debe quedar arriba.', top: 'verde' }
   ];
-  // en el 4x4 el centro no dice qué cara es: se parte de una esquina
+  var CAP_PYR = [
+    { f: 0, title: 'Cara de delante', hold: 'Busca la punta que no tiene AMARILLO y ponla arriba. Gira hasta que la punta que no tiene VERDE quede detrás. Fotografía la cara que tienes delante, con una punta hacia arriba.' },
+    { f: 2, title: 'Cara de la derecha', hold: 'Gira el Pyraminx hacia la izquierda, con la base abajo, y fotografía la cara que queda delante.' },
+    { f: 1, title: 'Cara de la izquierda', hold: 'Otro giro igual hacia la izquierda y fotografía la cara que queda delante.' },
+    { f: 3, title: 'La base', hold: 'Dale la vuelta y fotografía la base, también con una punta hacia arriba.' }
+  ];
+  // sin centros fijos la cara no se reconoce por el centro: se parte de una esquina
   var HOLD4 = {
-    2: 'El 4x4 no tiene centro fijo, así que te guías por una esquina. Busca la esquina BLANCO-VERDE-ROJO y ponla arriba, delante a la derecha, con el blanco mirando arriba y el verde hacia ti. Fotografía la cara de delante.',
+    2: 'Este cubo no tiene centros fijos, así que te guías por una esquina. Busca la esquina BLANCO-VERDE-ROJO y ponla arriba, delante a la derecha, con el blanco mirando arriba y el verde hacia ti. Fotografía la cara de delante.',
     1: 'Gira el cubo entero un cuarto de vuelta hacia la izquierda, sin inclinarlo. Fotografía la cara que queda delante.',
     5: 'Otro cuarto de vuelta hacia la izquierda y fotografía la cara que queda delante.',
     4: 'Otro cuarto de vuelta hacia la izquierda y fotografía la cara que queda delante.',
@@ -345,26 +379,69 @@
   };
   var NET_POS = { U: [1, 0], L: [0, 1], F: [1, 1], R: [2, 1], B: [3, 1], D: [1, 2] };
   function netSVG(hl) {
+    if (isPyr()) return '<svg class="net" viewBox="0 0 124 108" role="img" aria-label="Esquema de la cara que toca fotografiar">' +
+      [[1, '4,4 60,4 32,52'], [0, '32,52 60,4 88,52'], [2, '60,4 116,4 88,52'], [3, '32,54 88,54 60,102']].map(function (t) { return '<polygon points="' + t[1] + '" fill="' + (t[0] === hl ? 'var(--accent)' : 'var(--line)') + '" stroke="var(--bg)" stroke-width="2"/>'; }).join('') + '</svg>';
     var s = '<svg class="net" viewBox="0 0 124 94" role="img" aria-label="Esquema de la cara que toca fotografiar">';
     FACES.split('').forEach(function (f) {
       var p = NET_POS[f], x = p[0] * 30 + 2, y = p[1] * 30 + 2, on = f === FACES[hl];
       s += '<rect x="' + x + '" y="' + y + '" width="28" height="28" rx="3" fill="' + (on ? 'var(--accent)' : 'var(--line)') + '"/>';
-      if (on) for (var i = 1, n = size(); i < n; i++) s += '<path d="M' + (x + i * 28 / n) + ' ' + y + 'v28M' + x + ' ' + (y + i * 28 / n) + 'h28" stroke="var(--accent-ink)" stroke-opacity=".6" stroke-width="1"/>';
+      if (on && isPoly()) s += '<path d="M' + (x + 14) + ' ' + y + 'l14 14l-14 14l-14 -14z" fill="none" stroke="var(--accent-ink)" stroke-opacity=".6"/>';
+      else if (on) for (var i = 1, n = size(); i < n; i++) s += '<path d="M' + (x + i * 28 / n) + ' ' + y + 'v28M' + x + ' ' + (y + i * 28 / n) + 'h28" stroke="var(--accent-ink)" stroke-opacity=".6" stroke-width="1"/>';
     });
     return s + '</svg>';
   }
 
+  /* ------------------------------------- caras que no son una cuadrícula */
+  // encoge un polígono convexo d por cada lado y redondea sus esquinas (rd: cuánto se come de cada lado)
+  function insetPoly(poly, d, rd) {
+    var n = poly.length, out = [], pts, c = PZ.centroid(poly);
+    var ln = poly.map(function (p, i) { var q = poly[(i + 1) % n], x = q[0] - p[0], y = q[1] - p[1], l = Math.hypot(x, y), nx = -y / l, ny = x / l; if ((c[0] - p[0]) * nx + (c[1] - p[1]) * ny < 0) { nx = -nx; ny = -ny; } return [nx, ny, nx * p[0] + ny * p[1] + d]; });
+    pts = ln.map(function (b, i) { var a = ln[(i + n - 1) % n], k = a[0] * b[1] - a[1] * b[0]; return [(a[2] * b[1] - b[2] * a[1]) / k, (a[0] * b[2] - b[0] * a[2]) / k]; });
+    if (!rd) return pts;
+    pts.forEach(function (p, i) {
+      var a = pts[(i + n - 1) % n], b = pts[(i + 1) % n];
+      function to(q) { var l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = Math.min(rd / l, .45); return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; }
+      var s = to(a), e = to(b); [0, .33, .67, 1].forEach(function (t) { out.push([0, 1].map(function (k) { return s[k] * (1 - t) * (1 - t) + 2 * p[k] * t * (1 - t) + e[k] * t * t; })); });
+    });
+    return out;
+  }
+  function boxOf(c) { var xs = c.map(function (p) { return p[0]; }), ys = c.map(function (p) { return p[1]; }), x = Math.min.apply(0, xs), y = Math.min.apply(0, ys); return [x, y, Math.max.apply(0, xs) - x, Math.max.apply(0, ys) - y]; }
+  function pathOf(poly) { return 'M' + poly.map(function (p) { return p[0].toFixed(4) + ' ' + p[1].toFixed(4); }).join('L') + 'Z'; }
+  function clipOf(poly, box, hole) { // box: [x, y, ancho, alto] en unidades de la cara
+    function f(p) { return p.map(function (q) { return ((q[0] - box[0]) / box[2] * 100).toFixed(2) + '% ' + ((q[1] - box[1]) / box[3] * 100).toFixed(2) + '%'; }); }
+    return hole ? 'polygon(evenodd,' + f(poly.concat([poly[0]], hole, [hole[0]], [poly[0]])).join() + ')' : 'polygon(' + f(poly).join() + ')';
+  }
+  function placeCell(el, k) { // coloca una pegatina dentro de su cara
+    var c = eng().CELLS[k], b = boxOf(c), p = insetPoly(c, .014, .03);
+    el.classList.add('cell');
+    el.style.left = b[0] * 100 + '%'; el.style.top = b[1] * 100 + '%'; el.style.width = b[2] * 100 + '%'; el.style.height = b[3] * 100 + '%';
+    el.style.clipPath = clipOf(p, b); el.style.setProperty('--ring', clipOf(p, b, insetPoly(c, .045, .02)));
+    return el;
+  }
+  function outline() { // contorno de la cara
+    return eng().SIDES === 3 ? [eng().CELLS[0][0], eng().CELLS[8][1], eng().CELLS[4][2]] : [[0, 0], [1, 0], [1, 1], [0, 1]];
+  }
+  function polyFace(cls, tag, colors) {
+    var box = h('span', { class: cls + ' pface' }, h('i', { class: 'pbase', style: 'clip-path:' + clipOf(insetPoly(outline(), -.02, .05), [-.05, -.05, 1.1, 1.1]) }));
+    var wrap = h('span', { class: 'pcells' }); box.appendChild(wrap);
+    if (tag) range(eng().NF).forEach(function (k) { wrap.appendChild(placeCell(h(tag, { style: colors ? 'background:' + colors[k] : '' }), k)); });
+    return box;
+  }
+  function polyOverlay() {
+    return h('div', { class: 'poly-overlay', html: '<svg viewBox="0 0 100 100" aria-hidden="true">' + eng().CELLS.map(function (c) { return '<polygon points="' + c.map(function (p) { return p[0] * 100 + ',' + p[1] * 100; }).join(' ') + '"/>'; }).join('') + '</svg>' });
+  }
+
   var CANVAS = 360;
   function buildCapture() {
-    var cap = A.cap, sz = size();
-    var order = CAP;
+    var cap = A.cap, sz = size(), pp = per(), nf = faces().length, poly = isPoly();
+    var order = isPyr() ? CAP_PYR : CAP;
     var cur = order[cap.idx];
     var cv = h('canvas', { width: CANVAS, height: CANVAS });
     var empty = h('div', { class: 'frame-empty', text: 'Haz la foto o elígela de la galería. Encaja la cara dentro del cuadro.' });
-    var wrap = h('div', { class: 'frame-wrap' }, cv, empty, h('div', { class: 'grid-overlay', style: '--n:' + sz }, range(sz * sz).map(function () { return h('i'); })));
+    var wrap = h('div', { class: 'frame-wrap' }, cv, empty, poly ? polyOverlay() : h('div', { class: 'grid-overlay', style: '--n:' + sz }, range(sz * sz).map(function () { return h('i'); })));
     var zoom = h('input', { type: 'range', id: 'zoom', min: '1', max: '3', step: '0.01', value: String(cap.zoom), 'aria-label': 'Zoom' });
     var useBtn = h('button', { class: 'btn primary grow', id: 'use', disabled: !cap.img }, 'Usar esta foto');
-    var swatch = h('div', { class: 'swatches', style: '--n:' + sz }, range(sz * sz).map(function () { return h('b'); }));
+    var swatch = poly ? polyFace('swatches', 'b') : h('div', { class: 'swatches', style: '--n:' + sz }, range(sz * sz).map(function () { return h('b'); }));
     var swatchBox = h('div', { class: 'row', style: 'align-items:center' }, swatch, h('p', { class: 'muted small', text: 'Así se han leído los colores de esta cara. Podrás corregirlos en el siguiente paso.' }));
     var done = cap.samples.filter(Boolean).length;
 
@@ -386,9 +463,9 @@
     var inCam = fileInput(true), inGal = fileInput(false);
     var inAll = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'hidden' });
     var batchMsg = h('div', { class: 'status' + (A.capMsg ? ' err' : ''), role: 'status', text: A.capMsg || '' }); A.capMsg = null;
-    var allBtn = h('button', { class: 'btn primary', type: 'button', onclick: function () { inAll.click(); } }, 'Elegir las 6 fotos');
+    var allBtn = h('button', { class: 'btn primary', type: 'button', onclick: function () { inAll.click(); } }, 'Elegir las ' + nf + ' fotos');
     inAll.addEventListener('change', async function () {
-      var files = Array.prototype.slice.call(inAll.files || [], 0, 6);
+      var files = Array.prototype.slice.call(inAll.files || [], 0, nf);
       if (!files.length) return;
       var bar = h('progress', { max: String(files.length), value: '0', 'aria-label': 'Fotos leídas' }), txt = h('span'), broken = 0;
       clear(batchMsg); batchMsg.className = 'status'; batchMsg.appendChild(txt); batchMsg.appendChild(bar);
@@ -406,11 +483,11 @@
       }
       cap.samples = []; list.forEach(function (sm, k) { cap.samples[order[k].f] = sm; });
       cap.img = null; cap.idx = 0;
-      if (list.length === 6) {
+      if (list.length === nf) {
         var err = finishCapture(cap);
         if (!err) { go('review'); return; }
         A.capMsg = err;
-      } else A.capMsg = 'He leído ' + list.length + ' fotos y hacen falta 6.' + (broken ? ' ' + broken + (broken === 1 ? ' no se ha podido abrir' : ' no se han podido abrir') + ': prueba en JPG o PNG.' : '') + ' Elige las 6 a la vez, o añade las que faltan una por una.';
+      } else A.capMsg = 'He leído ' + list.length + ' fotos y hacen falta ' + nf + '.' + (broken ? ' ' + broken + (broken === 1 ? ' no se ha podido abrir' : ' no se han podido abrir') + ': prueba en JPG o PNG.' : '') + ' Elige las ' + nf + ' a la vez, o añade las que faltan una por una.';
       go('capture');
     });
 
@@ -443,9 +520,10 @@
     cv.addEventListener('wheel', function (e) { e.preventDefault(); cap.zoom = Math.max(1, Math.min(3, cap.zoom * (e.deltaY < 0 ? 1.06 : 0.94))); zoom.value = String(cap.zoom); draw(); }, { passive: false });
 
     function sampleFace(canvas) {
-      var ctx = (canvas || cv).getContext('2d'), G = CANVAS * 0.86, x0 = (CANVAS - G) / 2, cell = G / sz, win = Math.max(8, Math.round(cell * 0.34)), out = [];
-      for (var r = 0; r < sz; r++) for (var c = 0; c < sz; c++) {
-        var cx = Math.round(x0 + (c + 0.5) * cell - win / 2), cy = Math.round(x0 + (r + 0.5) * cell - win / 2);
+      var ctx = (canvas || cv).getContext('2d'), G = CANVAS * 0.86, x0 = (CANVAS - G) / 2, cell = G / (isPyr() ? 6 : poly ? 3 : sz), win = Math.max(8, Math.round(cell * 0.34)), out = [];
+      var mids = poly ? eng().CELLS.map(PZ.centroid) : range(sz * sz).map(function (k) { return [(k % sz + 0.5) / sz, (((k / sz) | 0) + 0.5) / sz]; });
+      for (var m = 0; m < mids.length; m++) {
+        var cx = Math.round(x0 + mids[m][0] * G - win / 2), cy = Math.round(x0 + mids[m][1] * G - win / 2);
         var d = ctx.getImageData(cx, cy, win, win).data, px = [];
         for (var i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2], d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11]);
         px.sort(function (a, b) { return a[3] - b[3]; });
@@ -456,7 +534,7 @@
       return out;
     }
     function showSwatches(samples) {
-      Array.prototype.forEach.call(swatch.children, function (b, i) { b.style.background = samples ? 'rgb(' + samples[i].r + ',' + samples[i].g + ',' + samples[i].b + ')' : '#334'; });
+      Array.prototype.forEach.call(swatch.querySelectorAll('b'), function (b, i) { if (samples && samples[i]) b.style.background = 'rgb(' + samples[i].r + ',' + samples[i].g + ',' + samples[i].b + ')'; });
     }
     useBtn.addEventListener('click', function () {
       if (!cap.img) return;
@@ -471,17 +549,17 @@
     var thumbs = h('div', { class: 'faces-row' }, order.map(function (o, i) {
       var s = cap.samples[o.f];
       return h('button', { class: 'fthumb' + (i === cap.idx ? ' cur' : ''), 'aria-label': 'Cara ' + (i + 1) + (s ? ' (hecha)' : ''), 'data-fk': 'th' + i, onclick: function () { cap.idx = i; cap.img = null; A.oneByOne = true; keepFocus(function () { go('capture', true); }); } },
-        h('span', { class: 'mini', style: '--n:' + sz }, range(sz * sz).map(function (k) { return h('b', { style: s ? 'background:rgb(' + s[k].r + ',' + s[k].g + ',' + s[k].b + ')' : '' }); })),
+        poly ? polyFace('mini', 'b', s && s.map(function (c) { return 'rgb(' + c.r + ',' + c.g + ',' + c.b + ')'; })) : h('span', { class: 'mini', style: '--n:' + sz }, range(sz * sz).map(function (k) { return h('b', { style: s ? 'background:rgb(' + s[k].r + ',' + s[k].g + ',' + s[k].b + ')' : '' }); })),
         h('span', { text: String(i + 1) }));
     }));
 
-    var card = h('details', { class: 'card' + '', open: (done > 0 && done < 6) || !!cap.img || A.oneByOne },
+    var card = h('details', { class: 'card' + '', open: (done > 0 && done < nf) || !!cap.img || A.oneByOne },
       h('summary', { class: 'sum', text: 'Prefiero hacerlas una por una' }), h('div', { class: 'inner' },
       h('div', { class: 'row wide', style: 'justify-content:space-between;align-items:baseline' },
-        h('h2', { text: 'Foto ' + (cap.idx + 1) + ' de 6: ' + cur.title.toLowerCase() }),
+        h('h2', { text: 'Foto ' + (cap.idx + 1) + ' de ' + nf + ': ' + cur.title.toLowerCase() }),
         h('span', { class: 'muted small', text: done + ' hechas' })),
       h('div', { html: netSVG(cur.f) }),
-      h('p', { class: 'hold', text: is4() ? HOLD4[cur.f] : cur.hold }),
+      h('p', { class: 'hold', text: freeCenters() ? HOLD4[cur.f] : cur.hold }),
       wrap, frameMsg,
       h('div', { class: 'zoom wide' }, h('label', { for: 'zoom', class: 'muted small', text: 'Zoom' }), zoom),
       h('div', { class: 'row wide' },
@@ -490,10 +568,10 @@
         useBtn),
       inCam, inGal,
       cap.samples[cur.f] && !cap.img ? swatchBox : null,
-      h('p', { class: 'muted small', text: is4() ? 'Si te equivocas de orden o de giro no pasa nada: la app coloca cada cara probando hasta que las piezas encajan.' : 'No importa el orden: la app reconoce cada cara por el color de su centro.' })));
+      h('p', { class: 'muted small', text: is4() || small() ? 'Si te equivocas de orden o de giro no pasa nada: la app coloca cada cara probando hasta que las piezas encajan.' : 'No importa el orden: la app reconoce cada cara por el color de su centro.' })));
     app.appendChild(h('section', { class: 'card' },
-      h('h2', { text: 'Haz 6 fotos y elígelas de una vez' }),
-      h('p', { class: 'muted', text: 'Una foto a cada cara del cubo, en el orden que quieras y girándolo como te sea más cómodo. ' + (is4() ? 'El 4x4 no tiene centros fijos, así que la app prueba cómo encajan las esquinas y las aristas para colocar y girar cada cara sola.' : 'La app reconoce cada cara por el color de su centro y la coloca y la gira sola.') }),
+      h('h2', { text: 'Haz ' + nf + ' fotos y elígelas de una vez' }),
+      h('p', { class: 'muted', text: 'Una foto a cada cara del ' + thing() + ', en el orden que quieras y girándolo como te sea más cómodo. ' + (isPyr() ? 'Haz cada foto de frente y con una punta de la cara hacia arriba. La app prueba cómo encajan las piezas para colocar cada cara sola.' : small() ? 'La app prueba cómo encajan las piezas para colocar y girar cada cara sola.' : is4() ? 'El 4x4 no tiene centros fijos, así que la app prueba cómo encajan las esquinas y las aristas para colocar y girar cada cara sola.' : 'La app reconoce cada cara por el color de su centro y la coloca y la gira sola.') }),
       allBtn,
       batchMsg, inAll,
       h('p', { class: 'muted small', text: 'Cada cara debe ocupar casi toda la foto, de frente, con luz uniforme y sin reflejos.' + (sz > 3 ? ' En el ' + A.puzzle + ' las pegatinas son pequeñas: si se leen mal, hazlas una por una y ajusta el encuadre a la cuadrícula.' : '') })));
@@ -501,23 +579,29 @@
     if (cap.samples[cur.f] && !cap.img) showSwatches(cap.samples[cur.f]);
     app.appendChild(h('section', { class: 'card' }, h('h3', { text: 'Caras' }), thumbs,
       h('div', { class: 'row' },
-        h('button', { class: 'btn primary grow', disabled: done < 6, onclick: function () {
+        h('button', { class: 'btn primary grow', disabled: done < nf, onclick: function () {
           var err = finishCapture(cap);
           if (err) { A.capMsg = err; go('capture'); return; }
           go('review');
-        } }, done < 6 ? 'Faltan ' + (6 - done) + ' caras' : 'Revisar colores'))));
+        } }, done < nf ? 'Faltan ' + (nf - done) + ' caras' : 'Revisar colores'))));
     draw();
   }
 
   /* --------------------------------------------------------------- revisión */
   function errText(e) {
     switch (e.code) {
-      case 'count': return 'Hay ' + e.n + ' pegatinas de color ' + nm(e.color) + ' y deberían ser ' + size() * size() + '.';
+      case 'count': return 'Hay ' + e.n + ' pegatinas de color ' + nm(e.color) + ' y deberían ser ' + per() + '.';
       case 'centers5': return 'Los centros no cuadran: de cada color tiene que haber 4 piezas en cruz y 4 en esquina alrededor de los centros fijos.';
       case 'wings5': return 'Algún ala (las piezas a los lados del centro de cada arista) tiene un color equivocado o está repetida.';
       case 'centers4': return 'Los centros no cuadran: entre las cuatro pegatinas del medio de todas las caras tiene que haber 4 de cada color.';
       case 'corners4': return 'Hay una esquina con colores que no pueden ir juntos. Suele ser un rojo/naranja o blanco/amarillo confundido, o una cara girada.';
       case 'wings4': return 'Alguna pieza de arista tiene un color equivocado o está repetida.';
+      case 'axialP': return 'Los centros pegados a las puntas no cuadran: cada uno tiene los colores de las tres caras que toca, siempre en el mismo orden.';
+      case 'tipP': return 'Alguna punta tiene un color equivocado: lleva los mismos tres colores que la pieza que tiene pegada.';
+      case 'edgeP': return 'Alguna arista tiene un color equivocado o está repetida. Hay seis, una por cada pareja de colores.';
+      case 'centersK': return 'Los centros no cuadran: tiene que haber uno de cada color.';
+      case 'cornersK': return 'Las esquinas no pueden estar así: alguna está girada sobre sí misma o hay dos caras cambiadas.';
+      case 'centersSwap': return 'Hay dos centros intercambiados. Revisa los colores del centro de cada cara.';
       case 'center': return 'Los centros no coinciden con su cara.';
       case 'impossible': return 'Hay una esquina o arista con colores que no pueden ir juntas. Suele ser un rojo/naranja o blanco/amarillo confundido.';
       case 'duplicate': return 'Hay dos piezas repetidas: alguna pegatina tiene el color equivocado.';
@@ -528,7 +612,7 @@
     }
   }
   function buildReview() {
-    var E = eng(), sz = size(), per = sz * sz, mid = (per - 1) / 2; // en el 4x4 mid no es ninguna pegatina: se pueden pintar todas
+    var E = eng(), FS = faces(), sz = size(), poly = isPoly(), pp = per(), mid = small() ? -1 : (pp - 1) / 2; // sin centros fijos se pueden pintar todas
     var statusBox = h('div', { class: 'status', role: 'status' });
     var palette = h('div', { class: 'palette', role: 'group', 'aria-label': 'Colores para pintar' });
     var solveBtn = h('button', { class: 'btn primary', type: 'button', onclick: startLearn }, A.fix ? 'Seguir desde aquí' : 'Resolver y enseñarme');
@@ -541,67 +625,72 @@
     function drawMethod() {
       mBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(A.learnMode === b._v)); });
       if (typeof drawMarks === 'function') drawMarks();
-      methodNote.textContent = (isBig() ? 'Afecta a la parte final, la que se resuelve como un 3x3. Los centros y las aristas se explican siempre paso a paso. ' : '') + (A.learnMode
+      methodNote.textContent = (isBig() ? 'Afecta a la parte final, la que se resuelve como un 3x3. Los centros y las aristas se explican siempre paso a paso. ' : '') + (small() ? (A.learnMode ? 'Cada algoritmo se parte en bloques con su porqué y te dice qué debes ver. Cuando domines un paso, márcalo con «Ya lo domino» para pasar al método rápido.' : 'Los algoritmos de una vez y con menos explicaciones.') : A.learnMode
         ? 'Cruz en tres tiempos (bajar el blanco, casar el color con su centro y subirla). Después, cada algoritmo se parte en bloques con su porqué, y las repeticiones se hacen ciclo a ciclo diciéndote qué debes ver. Cuando domines un paso, márcalo con «Ya lo domino» para pasar al método rápido.'
         : 'Cruz con el menor número de giros posible y los algoritmos de una vez. Más rápido, pero se explica menos.');
     }
-    var marksNote = h('p', { class: 'muted small' }), resetBtn = h('button', { class: 'btn small', type: 'button', onclick: function () { A.marks = {}; saveMarks(); drawMarks(); } }, 'Empezar de cero en el nivel fácil');
+    var marksNote = h('p', { class: 'muted small' }), resetBtn = h('button', { class: 'btn small', type: 'button', onclick: function () { range(lastStep()).forEach(function (i) { delete A.marks[levelKey(i + 1)]; }); saveMarks(); drawMarks(); } }, 'Empezar de cero en el nivel fácil');
     function drawMarks() {
-      var ns = Object.keys(A.marks).sort();
+      var ns = range(lastStep()).filter(function (i) { return A.marks[levelKey(i + 1)]; }).map(function (i) { return isBig() ? base3(i + 1) : i + 1; });
       marksNote.textContent = ns.length ? 'Has marcado como dominados los pasos ' + (isBig() ? 'del 3x3 ' : '') + ns.join(', ') + ': empezarán con el método rápido.' : '';
       marksNote.style.display = resetBtn.style.display = ns.length && A.learnMode ? '' : 'none';
     }
     var methodBox = h('div', { class: 'method' }, h('div', { class: 'muted small', text: 'Nivel de enseñanza' }), h('div', { class: 'segs' }, mBtns), methodNote, marksNote, resetBtn);
     drawMarks();
     drawMethod();
-    var order = [0, 2, 1, 5, 4, 3];
+    var order = isPyr() ? [0, 1, 2, 3] : [0, 2, 1, 5, 4, 3];
 
     function refresh() { keepFocus(paint); }
     function paint() {
       var v = E.validate(A.state);
+      if (!v.ok && E.mirror && E.validate(E.mirror(A.state)).ok) { // colores en espejo: es el mismo puzle con izquierda y derecha cambiadas
+        var nl = A.names.L; A.names.L = A.names.R; A.names.R = nl; A.state = E.mirror(A.state);
+        if (A.active) A.active = E.mirror([A.active])[0]; v = E.validate(A.state);
+      }
       clear(statusBox);
       statusBox.className = 'status ' + (v.ok ? 'ok' : 'err');
-      if (v.ok) statusBox.appendChild(document.createTextNode('Colores correctos: este cubo se puede resolver.'));
+      if (v.ok) statusBox.appendChild(document.createTextNode('Colores correctos: este ' + thing() + ' se puede resolver.'));
       else {
         statusBox.appendChild(document.createTextNode('Algo no cuadra todavía:'));
         var ul = h('ul'); v.errors.forEach(function (e) { ul.appendChild(h('li', { text: errText(e) })); }); statusBox.appendChild(ul);
       }
       solveBtn.disabled = !v.ok;
-      var counts = {}; FACES.split('').forEach(function (c) { counts[c] = 0; }); A.state.forEach(function (c) { counts[c]++; });
+      var counts = {}; FS.split('').forEach(function (c) { counts[c] = 0; }); A.state.forEach(function (c) { counts[c]++; });
       clear(palette);
-      FACES.split('').forEach(function (c) {
-        palette.appendChild(h('button', { class: 'pal' + (A.active === c ? ' on' : ''), style: '--sc:' + dispColor(c), 'aria-label': nm(c) + ', ' + counts[c] + ' de ' + per, 'aria-pressed': A.active === c ? 'true' : 'false', 'data-fk': 'pal' + c, onclick: function () { A.active = A.active === c ? null : c; refresh(); } },
-          h('span', { class: counts[c] === per ? '' : 'off', text: String(counts[c]) })));
+      FS.split('').forEach(function (c) {
+        palette.appendChild(h('button', { class: 'pal' + (A.active === c ? ' on' : ''), style: '--sc:' + dispColor(c), 'aria-label': nm(c) + ', ' + counts[c] + ' de ' + pp, 'aria-pressed': A.active === c ? 'true' : 'false', 'data-fk': 'pal' + c, onclick: function () { A.active = A.active === c ? null : c; refresh(); } },
+          h('span', { class: counts[c] === pp ? '' : 'off', text: String(counts[c]) })));
       });
     }
     function drawFaces() {
       clear(facesBox);
       order.forEach(function (f) {
-        var g = h('div', { class: 'fgrid', style: '--n:' + sz });
+        var g = poly ? polyFace('fgrid') : h('div', { class: 'fgrid', style: '--n:' + sz });
         // cada cara es una sola parada del tabulador; dentro se va con las flechas
-        g.addEventListener('focusin', function (e) { Array.prototype.forEach.call(g.children, function (b) { b.tabIndex = b === e.target ? 0 : -1; }); });
-        for (var k = 0; k < per; k++) (function (idx) {
-          var center = idx % per === mid;
-          var b = h('button', { class: 'stk' + (center ? ' center' : ''), tabindex: idx % per ? '-1' : '0', style: '--sc:' + dispColor(A.state[idx]), 'aria-label': 'Pegatina ' + (idx % per + 1) + ' de ' + FACE_ES[FACES[f]] + ': ' + nm(A.state[idx]), onclick: function () {
+        g.addEventListener('focusin', function (e) { Array.prototype.forEach.call(g.querySelectorAll('.stk'), function (b) { b.tabIndex = b === e.target ? 0 : -1; }); });
+        for (var k = 0; k < pp; k++) (function (idx) {
+          var center = idx % pp === mid;
+          var b = h('button', { class: 'stk' + (center ? ' center' : ''), tabindex: idx % pp ? '-1' : '0', style: '--sc:' + dispColor(A.state[idx]), 'aria-label': 'Pegatina ' + (idx % pp + 1) + ' de ' + FACE_ES[FS[f]] + ': ' + nm(A.state[idx]), onclick: function () {
             if (center || !A.active) return;
             A.state[idx] = A.active; b.style.setProperty('--sc', dispColor(A.active)); refresh();
           } });
-          g.appendChild(b);
-        })(f * per + k);
+          if (poly) placeCell(b, idx % pp);
+          (poly ? g.lastChild : g).appendChild(b);
+        })(f * pp + k);
         facesBox.appendChild(h('div', { class: 'fedit' },
-          h('header', null, h('span', null, h('b', { text: FACE_ES[FACES[f]][0].toUpperCase() + FACE_ES[FACES[f]].slice(1) }), is4() ? '' : 'centro ' + nm(FACES[f])),
-            h('button', { class: 'rot', title: 'Girar esta cara 90º', 'aria-label': 'Girar la cara ' + FACE_ES[FACES[f]], 'data-fk': 'rot' + f, onclick: function () { A.state = E.rotateFaceBlock(A.state, f, 1); keepFocus(drawFaces); refresh(); } }, ico('turn'))),
+          h('header', null, h('span', null, h('b', { text: FACE_ES[FS[f]][0].toUpperCase() + FACE_ES[FS[f]].slice(1) }), is4() || small() ? '' : 'centro ' + nm(FS[f])),
+            h('button', { class: 'rot', title: 'Girar esta cara', 'aria-label': 'Girar la cara ' + FACE_ES[FS[f]], 'data-fk': 'rot' + f, onclick: function () { A.state = E.rotateFaceBlock(A.state, f, 1); keepFocus(drawFaces); refresh(); } }, ico('turn'))),
           g));
       });
     }
     app.appendChild(h('section', { class: 'plain rhead' },
       h('h2', { text: A.fix ? 'Revisa los colores de ahora' : 'Revisa los colores' }),
-      A.fix || is4() ? h('p', { class: 'hold', text: holdText() }) : null,
-      h('p', { class: 'muted', text: A.fix && !A.fromPhotos ? 'Así debería estar tu cubo en este punto de la guía. Elige un color de la paleta y pinta las pegatinas que en el tuyo sean distintas. Si hay muchas, es más rápido hacer fotos nuevas.' : A.fromPhotos ? 'Compara cada cara con tu cubo. Elige un color de la paleta y toca las pegatinas que estén mal. Si una cara salió girada, usa su botón de girar.' : 'Elige un color de la paleta y toca las pegatinas para pintarlas igual que tu cubo. ' + (is4() ? 'En el 4x4 se pintan todas, también las del medio.' : 'Los centros no se pueden cambiar.') }),
+      A.fix || is4() || small() ? h('p', { class: 'hold', text: holdText() }) : null,
+      h('p', { class: 'muted', text: A.fix && !A.fromPhotos ? 'Así debería estar tu ' + thing() + ' en este punto de la guía. Elige un color de la paleta y pinta las pegatinas que en el tuyo sean distintas. Si hay muchas, es más rápido hacer fotos nuevas.' : A.fromPhotos ? 'Compara cada cara con tu ' + thing() + '. Elige un color de la paleta y toca las pegatinas que estén mal. Si una cara salió girada, usa su botón de girar.' : 'Elige un color de la paleta y toca las pegatinas para pintarlas igual que tu ' + thing() + '. ' + (small() ? 'Se pintan todas.' : is4() ? 'En el 4x4 se pintan todas, también las del medio.' : 'Los centros no se pueden cambiar.') }),
       A.fromPhotos && A.autoNote ? h('p', { class: 'muted small', text: A.autoNote }) : null,
       A.nameClash ? h('p', { class: 'status err', text: 'No he podido distinguir bien los colores de los centros; uso los nombres estándar. Si tu cubo es distinto, ignora los nombres.' }) : null,
       A.fix ? h('div', { class: 'row' },
-        h('button', { class: 'btn grow', type: 'button', onclick: function () { A.cap = emptyCap(); A.capMsg = null; go('capture'); } }, 'Hacer 6 fotos nuevas'),
+        h('button', { class: 'btn grow', type: 'button', onclick: function () { A.cap = emptyCap(); A.capMsg = null; go('capture'); } }, 'Hacer ' + FS.length + ' fotos nuevas'),
         h('button', { class: 'btn ghost grow', type: 'button', onclick: closeFix }, 'Volver a la guía sin cambios')) : null,
       statusBox));
     app.appendChild(facesBox);
@@ -609,7 +698,7 @@
       h('div', { class: 'row' },
         h('button', { class: 'btn grow', onclick: function () {
           var fix = E.autoFixRotations(A.state);
-          if (!fix.length) { statusBox.className = 'status err'; statusBox.textContent = 'Girando caras no he encontrado un cubo válido. Revisa los colores a mano.'; return; }
+          if (!fix.length) { statusBox.className = 'status err'; statusBox.textContent = 'Girando caras no he encontrado una combinación válida. Revisa los colores a mano.'; return; }
           A.state = fix[0].state; drawFaces(); refresh();
         } }, 'Girar caras automáticamente')),
       methodBox));
@@ -642,11 +731,11 @@
   }
   // el mismo cubo, sujeto con el blanco arriba y el verde delante (la guía a veces lo tiene girado)
   function homeState(st) {
-    if (is4()) return C4.home(st);
-    var E = eng(), per = size() * size(), mid = (per - 1) / 2, tops = ['', 'x', "x'", 'x2', 'z', "z'"], turns = ['', 'y', "y'", 'y2'];
+    if (eng().home) return eng().home(st);
+    var E = eng(), pp = per(), mid = (pp - 1) / 2, tops = ['', 'x', "x'", 'x2', 'z', "z'"], turns = ['', 'y', "y'", 'y2'];
     for (var i = 0; i < 6; i++) for (var j = 0; j < 4; j++) {
       var t = E.applyAlg(st, tops[i] + ' ' + turns[j]);
-      if (t[mid] === 'U' && t[2 * per + mid] === 'F') return t;
+      if (t[mid] === 'U' && t[2 * pp + mid] === 'F') return t;
     }
     return st.slice();
   }
@@ -738,6 +827,57 @@
     });
   };
 
+  /* ----------------------------------------------- Pyraminx y Skewb en 3D */
+  // Cada pegatina es un pequeño dibujo SVG colocado con la orientación de su cara. Misma API que Cube3D.
+  function Poly3D(host, E) {
+    var self = this, vw = E.VIEW, nf = E.NF;
+    this.E = E; this.view = h('div', { class: 'view poly' }); this.pivot = h('div', { class: 'pivot' }); this.view.appendChild(this.pivot); host.appendChild(this.view);
+    this.view.style.setProperty('--dy', 'calc(var(--S) * ' + vw.dy + ')');
+    this.stk = []; this.cf = []; this.last = []; this.k = vw.scale;
+    for (var i = 0; i < E.NN; i++) {
+      var f = (i / nf) | 0, fr = E.FRAMES[f], c = E.CELLS[i % nf], u = PZ.unit(fr.u), v = PZ.unit(fr.v), n = PZ.cross(v, u), side = Math.hypot(fr.u[0], fr.u[1], fr.u[2]) * this.k, b = boxOf(c), w = b[2] * side, ht = b[3] * side, m = PZ.centroid(c);
+      var el = h('div', { class: 'cf', html: '<svg viewBox="' + b.join(' ') + '" aria-hidden="true"><path class="base" d="' + pathOf(insetPoly(c, -.004)) + '"/><path class="s" d="' + pathOf(insetPoly(c, .022, .05)) + '"/><path class="ring" d="' + pathOf(insetPoly(c, .022, .05)) + pathOf(insetPoly(c, .05, .03)) + '"/>' + (E.LABELS[i] ? '<text x="' + m[0] + '" y="' + m[1] + '">' + E.LABELS[i] + '</text>' : '') + '</svg>' });
+      el.style.cssText = 'width:calc(var(--S) * ' + w + ');height:calc(var(--S) * ' + ht + ');margin:calc(var(--S) * ' + (-ht / 2) + ') 0 0 calc(var(--S) * ' + (-w / 2) + ');transform:' + this.at(E.at(f, [b[0] + b[2] / 2, b[1] + b[3] / 2])) +
+        ' matrix3d(' + [u[0], -u[1], u[2], 0, v[0], -v[1], v[2], 0, n[0], -n[1], n[2], 0, 0, 0, 0, 1].map(function (x) { return x.toFixed(5); }).join() + ')';
+      this.stk[i] = el.querySelector('.s'); this.cf[i] = el; this.pivot.appendChild(el);
+    }
+    this.rx = vw.rx; this.ry = vw.ry; this.labels = false; self.applyView();
+  }
+  Poly3D.prototype.at = function (p) { var k = this.k; return 'translate3d(' + [p[0], -p[1], p[2]].map(function (v) { return 'calc(var(--S) * ' + (v * k).toFixed(5) + ')'; }).join() + ')'; };
+  Poly3D.prototype.applyView = Cube3D.prototype.applyView;
+  Poly3D.prototype.setLabels = function (on) { this.labels = on; this.view.classList.toggle('letters', on); };
+  Poly3D.prototype.setState = function (state, focus, hl) {
+    for (var i = 0; i < state.length; i++) { if (this.last[i] !== state[i]) { this.stk[i].style.setProperty('--sc', dispColor(state[i])); this.last[i] = state[i]; } this.cf[i].classList.toggle('hl', !!hl && hl.indexOf(i) >= 0); }
+  };
+  // el corte entre las dos partes: tapa el hueco mientras gira
+  Poly3D.prototype.plate = function (ax, min) {
+    var E = this.E, o = outline(), pts = [], k = this.k;
+    E.FRAMES.forEach(function (_, f) {
+      var q = o.map(function (p) { return E.at(f, p); });
+      q.forEach(function (a, i) { var b = q[(i + 1) % q.length], da = PZ.dot(a, ax) - min, db = PZ.dot(b, ax) - min; if (da * db < 0) { var t = da / (da - db); pts.push(a.map(function (v, j) { return v + (b[j] - v) * t; })); } });
+    });
+    var u = PZ.unit(PZ.cross(ax, Math.abs(ax[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), v = PZ.cross(ax, u), R = 0, c = ax.map(function (a) { return a * min; });
+    var p2 = pts.map(function (p) { var x = PZ.dot(p, u), y = PZ.dot(p, v); R = Math.max(R, Math.hypot(x, y)); return [x, y]; }).sort(function (a, b) { return Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]); });
+    p2 = p2.map(function (p) { return [p[0] * .985, p[1] * .985]; });
+    var w = 2 * R * k;
+    return h('div', { class: 'cut', style: 'width:calc(var(--S) * ' + w + ');height:calc(var(--S) * ' + w + ');margin:calc(var(--S) * ' + (-w / 2) + ') 0 0 calc(var(--S) * ' + (-w / 2) + ');clip-path:' + clipOf(p2, [-R, -R, 2 * R, 2 * R]) + ';transform:' + this.at(c) + ' matrix3d(' + [u[0], -u[1], u[2], 0, v[0], -v[1], v[2], 0, ax[0], -ax[1], ax[2], 0, 0, 0, 0, 1].map(function (x) { return x.toFixed(5); }).join() + ')' });
+  };
+  Poly3D.prototype.move = function (token, ms) {
+    var self = this, m = this.E.MOVES[token], ax = m.axis, whole = m.min < -1, target = this.pivot, group = null, moved = [], plates = [];
+    if (!whole) {
+      group = h('div', { class: 'lgroup' }); this.E.PTS.forEach(function (p, i) { if (PZ.dot(p, ax) > m.min) { moved.push(self.cf[i]); } });
+      moved.forEach(function (e) { group.appendChild(e); }); this.pivot.appendChild(group); target = group;
+      if (ms) [group, this.pivot].forEach(function (host) { var pl = self.plate(ax, m.min); host.appendChild(pl); plates.push(pl); });
+    }
+    return new Promise(function (resolve) {
+      function finish() { plates.forEach(function (p) { p.remove(); }); if (group) { moved.forEach(function (e) { self.pivot.appendChild(e); }); group.remove(); } resolve(); }
+      if (!ms) return finish();
+      var rot = 'rotate3d(' + [ax[0], -ax[1], ax[2]].join() + ',';
+      var anim = target.animate([{ transform: rot + '0deg)' }, { transform: rot + m.deg + 'deg)' }], { duration: ms, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' });
+      anim.onfinish = function () { anim.cancel(); finish(); };
+    });
+  };
+
   /* ---------------------------------------------------------- tutor 3D */
   var MOVE_ES = {
     R: 'cara derecha hacia arriba', "R'": 'cara derecha hacia abajo', R2: 'cara derecha, media vuelta',
@@ -766,10 +906,12 @@
   };
   var WIDE_NAME = { R: 'desde la derecha', L: 'desde la izquierda', U: 'desde arriba', D: 'desde abajo', F: 'desde delante', B: 'desde detrás' };
   function moveShort(t) {
+    var own = eng().moveShort && eng().moveShort(t); if (own) return own;
     var p = parseMove(t);
     return p.depth === 1 ? MOVE_ES[t] || '' : (p.depth === 3 ? 'tres' : 'dos') + ' capas ' + WIDE_NAME[p.base] + (p.mod === '2' ? ', media vuelta' : ': ' + HOW_DIR[p.base][p.mod === "'" ? 1 : 0]);
   }
   function moveHow(t) {
+    var own = eng().moveHow && eng().moveHow(t); if (own) return own;
     var pm = parseMove(t), b = pm.base, m = pm.mod;
     if (pm.depth > 1) return 'Gira ' + (pm.depth === 3 ? 'tres' : 'dos') + ' capas juntas, contando ' + WIDE_NAME[b] + (m === '2' ? ', media vuelta (da igual el sentido).' : ', un cuarto de vuelta (' + HOW_DIR[b][m === "'" ? 1 : 0] + ').');
     if (HOW_CUBE[b]) return 'Gira el cubo entero ' + HOW_CUBE[b][m === "'" ? 1 : m === '2' ? 2 : 0] + '. Solo cambia tu postura, no la mezcla.';
@@ -810,8 +952,7 @@
   /* ------------------------------------------------- curso del 5x5 */
   // Pasos 1 a 5 propios del 5x5; los pasos 6 a 12 son los pasos 1 a 7 del 3x3 (con sus mismos niveles).
   // En el 4x4 los propios son del 1 al 4 (centros y aristas) y las dos paridades, 8 y 11, que salen en mitad del 3x3 (ver C4.STEP3).
-  function base3(n) { return is4() ? C4.STEP3[n] || 0 : is5() ? (n > C5.BASE ? n - C5.BASE : 0) : n; }
-  function from3(n) { for (var i = 1; i <= lastStep(); i++) if (base3(i) === n) return i; }
+  function base3(n) { return small() ? 0 : is4() ? C4.STEP3[n] || 0 : is5() ? (n > C5.BASE ? n - C5.BASE : 0) : n; }
   var FULL5 = { 1: 'Centro blanco', 2: 'Centro amarillo', 3: 'Centros de los lados', 4: 'Juntar las aristas', 5: 'Paridad' };
   var KIND5 = {
     1: { tag: 'Entender', cls: 'und', line: 'Un truco de tres giros que vale para los seis centros.' },
@@ -845,13 +986,19 @@
   };
   var CHUNKS4 = { 8: [3, 4, 4, 4, 3], 11: [3, 2, 3] };
   // tablas de los pasos propios de cada cubo grande; el resto son los del 3x3
+  function smallStep(n) { return eng().course(nm)[n - 1]; }
   function own() { return is4() ? { full: FULL4, kind: KIND4, memo: MEMO4, chunks: CHUNKS4 } : is5() ? { full: FULL5, kind: KIND5, memo: MEMO5, chunks: CHUNKS5 } : null; }
-  function stepInfo(n, key, table) { return own() && !base3(n) ? own()[key][n] : table[base3(n)]; }
+  function stepInfo(n, key, table) { if (small()) return (smallStep(n) || {})[key]; return own() && !base3(n) ? own()[key][n] : table[base3(n)]; }
   function kindOf(n) { return stepInfo(n, 'kind', STAGE_KIND); }
   function memoOf(n) { return stepInfo(n, 'memo', STAGE_MEMO); }
   function chunksOf(n) { return stepInfo(n, 'chunks', STAGE_CHUNKS); }
   function fullOf(n) { return stepInfo(n, 'full', STAGE_FULL); }
   function courseStages() {
+    if (small()) return eng().course(nm).map(function (s) {
+      return Object.assign({ tip: '' }, s, s.pics ? { extra: function () { // dibujos de una cara: letra = color, guion = da igual
+        return h('div', { class: 'topgrids' }, s.pics.map(function (p) { return h('figure', { class: 'topgrid minip' }, polyFace('pic', 'b', p[0].map(function (c) { return c === '-' ? 'var(--off)' : dispColor(c); })), h('figcaption', null, h('b', { text: p[1] }))); }));
+      } } : {});
+    });
     if (is4()) return courseStages4();
     if (!is5()) return stagesInfo();
     var W = nm('U'), Y = nm('D'), trio = ['Trío', C5.ALG.trio, 'Subir, apartar, bajar. El giro del medio puede ser U, U\' o U2 según dónde esté el hueco.', [3]], one = ['Una sola pieza', C5.ALG.one, 'Cuando solo falta una esquina del centro.', [3, 4]];
@@ -951,8 +1098,8 @@
     var stageTabs = h('nav', { class: 'stepper', 'aria-label': 'Pasos' });
     var scene = h('div', { class: 'scene', style: '--n:' + size() });
     var caption = h('div', { class: 'sr', 'aria-live': 'polite' });
-    var cube = new Cube3D(scene, E);
-    var lblBtn = h('button', { 'aria-label': 'Mostrar letras de las caras', title: 'Letras de las caras', onclick: function () { cube.setLabels(!cube.labels); lblBtn.classList.toggle('on', cube.labels); } }, 'ABC');
+    var cube = isPoly() ? new Poly3D(scene, E) : new Cube3D(scene, E), VW = E.VIEW || { rx: -26, ry: -38 };
+    var lblBtn = h('button', { 'aria-label': isPoly() ? 'Mostrar las letras de los giros' : 'Mostrar letras de las caras', title: isPoly() ? 'Letras de los giros' : 'Letras de las caras', onclick: function () { cube.setLabels(!cube.labels); lblBtn.classList.toggle('on', cube.labels); } }, 'ABC');
     var pinBtn = h('button', { 'aria-label': 'Fijar el cubo arriba', title: 'Fijar el cubo arriba', 'aria-pressed': 'true', class: 'pinb', onclick: function () { setPin(!pinned); } }, ico('pin'));
     var pinned = true;
     function setPin(v) {
@@ -961,7 +1108,7 @@
     var tools = h('div', { class: 'tools' },
       pinBtn,
       h('button', { 'aria-label': 'Ver por detrás', title: 'Ver por detrás', onclick: function () { cube.ry += 180; cube.applyView(); } }, ico('behind')),
-      h('button', { 'aria-label': 'Vista inicial', title: 'Vista inicial', onclick: function () { cube.rx = -26; cube.ry = -38; cube.applyView(); } }, ico('home3d')),
+      h('button', { 'aria-label': 'Vista inicial', title: 'Vista inicial', onclick: function () { cube.rx = VW.rx; cube.ry = VW.ry; cube.applyView(); } }, ico('home3d')),
       lblBtn);
     var stage = h('div', { class: 'stage3d' }, scene, tools, caption);
     setPin(true);
@@ -992,10 +1139,10 @@
 
     var notation = h('details', null, h('summary', { text: 'Cómo leer los movimientos' }),
       h('div', { class: 'body' },
-        h('p', { text: 'Cada letra es una cara vista de frente. Sin nada: un cuarto de vuelta en sentido horario. Con apóstrofo (R\'): al revés. Con 2 (R2): media vuelta.' }),
-        h('div', { class: 'notation' }, ['R', "R'", 'L', "L'", 'U', "U'", 'D', "D'", 'F', "F'", 'B', 'x2', 'y'].concat(is4() ? ['Rw', "Rw'", 'Rw2', 'Lw', 'Uw', "Uw'"] : is5() ? ['Rw', "Rw'", 'Lw', 'Uw', 'Dw', "3Rw'"] : []).reduce(function (a, t) { a.push(h('code', { text: t }), h('span', { text: moveShort(t) })); return a; }, [])),
+        h('p', { text: isPoly() ? E.noteText : 'Cada letra es una cara vista de frente. Sin nada: un cuarto de vuelta en sentido horario. Con apóstrofo (R\'): al revés. Con 2 (R2): media vuelta.' }),
+        h('div', { class: 'notation' }, (isPoly() ? E.NOTATION : ['R', "R'", 'L', "L'", 'U', "U'", 'D', "D'", 'F', "F'", 'B', 'x2', 'y'].concat(is4() ? ['Rw', "Rw'", 'Rw2', 'Lw', 'Uw', "Uw'"] : is5() ? ['Rw', "Rw'", 'Lw', 'Uw', 'Dw', "3Rw'"] : [])).reduce(function (a, t) { a.push(h('code', { text: t }), h('span', { text: moveShort(t) })); return a; }, [])),
         isBig() ? h('p', { class: 'muted small', text: 'La w significa «ancho»: giras a la vez la cara de fuera y la capa de al lado.' + (is5() ? ' Con un 3 delante giras tres capas.' : '') }) : null,
-        h('p', { class: 'muted small', text: 'Las letras en cursiva (x, y) giran el cubo entero: tu cubo cambia de postura pero no de mezcla.' })));
+        h('p', { class: 'muted small', text: isPyr() ? 'La y en cursiva gira el Pyraminx entero: cambia la cara que miras, pero no la mezcla.' : 'Las letras en cursiva (x, y) giran el cubo entero: tu cubo cambia de postura pero no de mezcla.' })));
     var cheat = h('details', null, h('summary', { text: 'Chuleta de los ' + LAST + ' pasos' }),
       h('div', { class: 'body' }, stages.map(function (s) {
         return h('div', { class: 'alg' }, h('b', { text: s.n + '. ' + s.short }), h('span', { class: 'muted', text: s.goal }),
@@ -1014,7 +1161,7 @@
       stageTabs.appendChild(h('div', { class: 'st-top' },
         h('span', { class: 'st-num', text: cur <= LAST ? 'Paso ' + cur + ' de ' + LAST + (isBig() && base3(cur) ? ' · paso ' + base3(cur) + ' del 3x3' : '') : 'Terminado' }),
         kind ? h('span', { class: 'tag ' + kind.cls, text: kind.tag }) : null));
-      stageTabs.appendChild(h('div', { class: 'st-name', text: cur <= LAST ? fullOf(cur) : '¡Cubo resuelto!' }));
+      stageTabs.appendChild(h('div', { class: 'st-name', text: cur <= LAST ? fullOf(cur) : '¡' + (isPoly() ? thing() : 'Cubo') + ' resuelto!' }));
       var bar = h('div', { class: 'st-bar' });
       stages.forEach(function (s) {
         var first = lessons.findIndex(function (l) { return l.stage === s.n; });
@@ -1044,10 +1191,10 @@
       if (!l) {
         lessonBox.className = 'card lesson done-card';
         var again = h('button', { class: 'btn primary', 'data-fk': 'again', onclick: function () { gotoLesson(0); goBtn.focus({ preventScroll: true }); } }, 'Repasar desde el principio');
-        lessonBox.appendChild(h('h2', { text: '¡Cubo resuelto!' }));
+        lessonBox.appendChild(h('h2', { text: '¡' + (isPoly() ? thing() : 'Cubo') + ' resuelto!' }));
         lessonBox.appendChild(h('p', { class: 'muted', text: res.totalMoves + ' movimientos en total. Ahora intenta repetirlo sin la app: usa el modo reto y la chuleta.' }));
         lessonBox.appendChild(h('div', { class: 'row' }, again,
-          h('button', { class: 'btn', onclick: function () { A.cap = emptyCap(); go('intro'); } }, 'Otro cubo')));
+          h('button', { class: 'btn', onclick: function () { A.cap = emptyCap(); go('intro'); } }, 'Otro ' + thing())));
         setCaption(''); renderCube(); saveProgress(null); again.focus({ preventScroll: true });
         return;
       }
@@ -1062,7 +1209,7 @@
       dock.classList.toggle('coach', !!n && !hidden);
       if (hidden) {
         nowBox.appendChild(h('div', { class: 'lbl', text: 'Modo reto' }));
-        nowBox.appendChild(h('p', { class: 'tipline', text: 'Prueba a hacerlo con tu cubo antes de mirar. Las piezas que importan llevan un anillo en el cubo 3D.' }));
+        nowBox.appendChild(h('p', { class: 'tipline', text: 'Prueba a hacerlo con tu ' + thing() + ' antes de mirar. Las piezas que importan llevan un anillo en el 3D.' }));
         setGo('Ver los movimientos', function () { L.revealed[L.li] = true; renderLesson(); });
       } else if (!n) {
         nowBox.appendChild(h('p', { class: 'tipline', text: 'En esta lección no hay movimientos: es solo para que veas lo que ya tienes bien.' }));
@@ -1078,8 +1225,8 @@
         setGo('Hacer este movimiento', function () { stepFwd(); });
       } else {
         var lastOfStage = isLast || lessons[L.li + 1].stage !== l.stage;
-        nowBox.appendChild(h('div', null, h('div', { class: 'kicker', text: 'Lección terminada' }), h('div', { class: 'lbl', text: 'Compara tu cubo con el 3D.' })));
-        nowBox.appendChild(h('div', { class: 'tipline', text: lastOfStage ? ('Así debe quedar al acabar este paso: ' + s.check) : 'Esta pieza ya está en su sitio. Si tu cubo no coincide con el 3D, pulsa Deshacer y repite los movimientos más despacio.' }));
+        nowBox.appendChild(h('div', null, h('div', { class: 'kicker', text: 'Lección terminada' }), h('div', { class: 'lbl', text: 'Compara tu ' + thing() + ' con el 3D.' })));
+        nowBox.appendChild(h('div', { class: 'tipline', text: lastOfStage ? ('Así debe quedar al acabar este paso: ' + s.check) : 'Esta pieza ya está en su sitio. Si el tuyo no coincide con el 3D, pulsa Deshacer y repite los movimientos más despacio.' }));
         setGo(isLast ? 'Terminar' : 'Siguiente lección', function () { gotoLesson(L.li + 1); });
       }
       undoBtn.disabled = !L.li && !L.mi; prevBtn.disabled = !L.li; playBtn.disabled = !n || !!hidden;
@@ -1103,7 +1250,7 @@
       folds.appendChild(fold('stageinfo', 'Qué se hace en este paso', [
         h('p', { class: 'goal', text: s.goal }), h('p', { text: kd.line }), h('p', { class: 'muted', text: memoOf(s.n) || s.tip })
       ].concat(s.algs.map(function (a) { return h('div', { class: 'alg' }, h('span', { text: a[0] }), algChunks(a[1], a[3] || s.n), a[2] ? h('span', { class: 'muted', text: a[2] }) : null); }),
-        [base3(s.n) === 4 ? crossCases() : null, s.extra ? s.extra() : null])));
+        [!small() && base3(s.n) === 4 ? crossCases() : null, s.extra ? s.extra() : null])));
       folds.appendChild(fold('whybox', 'Entender el porqué', [
         h('div', null, h('b', { text: 'Por qué: ' }), s.why),
         h('div', null, h('b', { text: 'Cómo lo consigues:' }), h('ul', null, s.how.map(function (x) { return h('li', { text: x }); }))),
@@ -1121,7 +1268,7 @@
         });
         folds.appendChild(fold('allmoves', 'Ver todos los movimientos de esta lección', [groups]));
       }
-      var b3 = base3(l.stage), lvl = A.levels[b3] !== false; // solo los pasos del 3x3 tienen dos niveles
+      var b3 = levelKey(l.stage), lvl = A.levels[b3] !== false; // los pasos sin nivel se explican siempre igual
       if (b3) moreBody.appendChild(h('div', { class: 'levelrow' },
         h('span', { class: 'muted small', text: 'Nivel de este paso: ' + (lvl ? 'para aprender' : 'rápido') }),
         h('button', { class: 'btn small', type: 'button', 'data-fk': 'lvl', onclick: function () { setLevel(b3, !lvl); } }, lvl ? 'Ya lo domino: método más rápido' : 'Volver al método para aprender')));
@@ -1145,7 +1292,7 @@
       if (!r2.ok) { A.levels[n] = prev; return; }
       saveMarks();
       A.result = res = r2; lessons = res.lessons; stages = courseStages(); L.revealed = {};
-      var sn = from3(n), first = lessons.findIndex(function (x) { return x.stage === sn; });
+      var sn = range(lastStep()).filter(function (i) { return levelKey(i + 1) === n; })[0] + 1, first = lessons.findIndex(function (x) { return x.stage === sn; });
       if (first < 0) first = lessons.findIndex(function (x) { return x.stage > sn; });
       if (first < 0) gotoLesson(lessons.length); else jumpTo(first, 0);
     }
@@ -1263,7 +1410,7 @@
     } catch (e) { /* sin persistencia */ }
   }
   // Se guarda por dónde vas en cada cubo para poder seguir otro día.
-  function progKey() { return 'cubotutor.progress' + size(); }
+  function progKey() { return 'cubotutor.progress' + (isPoly() ? A.puzzle : size()); }
   function saveProgress(l, li, mi, force) {
     try {
       if (!l) localStorage.removeItem(progKey());
@@ -1273,7 +1420,7 @@
   function loadProgress() {
     try {
       var p = JSON.parse(localStorage.getItem(progKey()) || 'null');
-      return p && p.state && p.state.length === 6 * size() * size() && p.stage >= 1 && p.stage <= lastStep() && eng().validate(p.state.split('')).ok ? p : null;
+      return p && p.state && p.state.length === faces().length * per() && p.stage >= 1 && p.stage <= lastStep() && eng().validate(p.state.split('')).ok ? p : null;
     } catch (e) { return null; }
   }
   function resumeProgress(p) {
@@ -1282,17 +1429,18 @@
     if (!res.ok) { saveProgress(null); go('intro'); return; }
     A.result = res; A.resume = { li: p.li, mi: p.mi }; go('learn');
   }
+  var BY_LEN = { 24: '2x2', 30: 'skewb', 36: 'pyraminx', 54: '3x3', 96: '4x4', 150: '5x5' };
   function boot(data) {
     try {
-      if (data && data.state && { 54: 1, 96: 1, 150: 1 }[data.state.length]) {
-        A.puzzle = { 54: '3x3', 96: '4x4', 150: '5x5' }[data.state.length];
+      if (data && data.state && BY_LEN[data.state.length]) {
+        A.puzzle = BY_LEN[data.state.length]; A.cap = emptyCap();
         A.state = data.state.split(''); A.names = data.names || A.names; A.fromPhotos = !!data.photos;
         go('review'); return;
       }
     } catch (e) { /* ignora */ }
     go('home');
   }
-  window.__cubo = { A: A, go: go, PUZZLES: PUZZLES, classify: classify, colorNameOf: colorNameOf, Cube3D: Cube3D, C4: C4, C5: C5, eng: eng, moveHow: moveHow };
+  window.__cubo = { A: A, go: go, PUZZLES: PUZZLES, classify: classify, colorNameOf: colorNameOf, Cube3D: Cube3D, Poly3D: Poly3D, ENG: ENG, C4: C4, C5: C5, eng: eng, moveHow: moveHow };
   if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(function (d) { boot(d); });
   else boot(null);
   booted = true;

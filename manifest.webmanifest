@@ -1,7 +1,7 @@
 {
   "name": "Cubo Tutor",
   "short_name": "Cubo Tutor",
-  "description": "Aprende a resolver el cubo de Rubik 3x3, 4x4 y 5x5, paso a paso, a partir de fotos de tu cubo.",
+  "description": "Aprende a resolver los cubos 2x2, 3x3, 4x4 y 5x5, el Pyraminx y el Skewb, paso a paso, a partir de fotos.",
   "lang": "es",
   "id": "/",
   "start_url": "/",

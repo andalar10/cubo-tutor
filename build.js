@@ -7,6 +7,10 @@ var out = r('index.template.html')
   .replace('/*__SOLVER__*/', function () { return r('solver.js'); })
   .replace('/*__SOLVER4__*/', function () { return r('solver4.js'); })
   .replace('/*__SOLVER5__*/', function () { return r('solver5.js'); })
+  .replace('/*__PUZZLE__*/', function () { return r('puzzle.js'); })
+  .replace('/*__SOLVER2__*/', function () { return r('solver2.js'); })
+  .replace('/*__PYRAMINX__*/', function () { return r('pyraminx.js'); })
+  .replace('/*__SKEWB__*/', function () { return r('skewb.js'); })
   .replace('/*__APP__*/', function () { return r('app.js'); });
 fs.writeFileSync(path.join(__dirname, 'index.html'), out);
 var ver = require('crypto').createHash('sha1').update(out).digest('hex').slice(0, 10);

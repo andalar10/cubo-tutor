@@ -309,3 +309,26 @@ html.tv .scr-review { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 html.tv .scr-review > .faces-edit { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .top .lost { margin-left: auto; white-space: nowrap; }
 @media (max-width: 419px) { .scr-learn .brand span { display: none; } }
+
+/* --- caras de triángulos y rombos (Pyraminx y Skewb): cada pegatina va recortada dentro de su cara --- */
+.pface { position: relative; display: block; aspect-ratio: 1; background: none !important; padding: 0 !important; }
+.pface .pbase { position: absolute; inset: -5%; background: var(--plastic); }
+.pface .pcells { position: absolute; inset: 0; }
+.pface .cell { position: absolute; border-radius: 0; aspect-ratio: auto; background: var(--sc, var(--empty)); }
+.fgrid.pface { margin: 2.5%; }
+.pface .stk.cell:focus-visible { outline: none; box-shadow: none; z-index: 1; }
+.pface .stk.cell:focus-visible::after { content: ''; position: absolute; inset: 0; clip-path: var(--ring); background: #000; }
+html.tv .pface .stk.cell:focus-visible::after { background: #000; }
+.pface.pic { width: 4.5rem; } .pface.mini, .pface.swatches { overflow: visible; }
+.poly-overlay { position: absolute; inset: 7%; pointer-events: none; }
+.poly-overlay svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.poly-overlay polygon { fill: none; stroke: #fff; stroke-width: .7; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 .6px #000); }
+.view.poly { transform: translateY(var(--dy, 0)) rotateX(var(--rx, -26deg)) rotateY(var(--ry, -38deg)); }
+.view.poly .cf { inset: auto; left: 0; top: 0; display: block; background: none; }
+.view.poly svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.view.poly .base { fill: var(--plastic); } .view.poly .s { fill: var(--sc); } .view.poly .ring { display: none; fill: var(--plastic); fill-rule: evenodd; }
+.view.poly .hl .base { fill: #fff; } .view.poly .hl .ring { display: block; animation: pulse .9s ease-in-out infinite alternate; }
+.view.poly text { display: none; font: 700 .16px var(--mono); fill: rgba(0, 0, 0, .7); text-anchor: middle; dominant-baseline: central; }
+.view.poly.letters text { display: block; }
+.cut { position: absolute; background: var(--plastic); }
+.frame-empty:not(.hidden) ~ .poly-overlay polygon { stroke-opacity: .3; }
