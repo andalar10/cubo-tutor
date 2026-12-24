@@ -1,28 +1,32 @@
-"""2x2, Pyraminx y Skewb: animaciones 3D, fotos barajadas y giradas, pintar, recorrido completo, niveles, seguir otro día, «Me he liado» y tamaños de pantalla."""
+"""2x2, Pyraminx, Pyraminx Duo, Skewb y Megaminx: animaciones 3D, fotos barajadas y giradas, pintar, recorrido completo, niveles, seguir otro día, «Me he liado» y tamaños de pantalla."""
 import os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import asyncio, math, random, sys, tempfile
 from PIL import Image, ImageDraw
 from playwright.async_api import async_playwright
-RGB={'blanco':(235,235,228),'amarillo':(240,200,30),'rojo':(200,35,30),'naranja':(235,120,25),'verde':(25,150,70),'azul':(30,80,190)}
+RGB={'blanco':(235,235,228),'amarillo':(240,200,30),'rojo':(200,35,30),'naranja':(235,120,25),'verde':(25,150,70),'azul':(30,80,190),'gris':(135,145,152),'rosa':(240,140,180),'morado':(120,50,175),'celeste':(105,195,235),'lima':(145,212,64),'crema':(238,218,158)}
 SHOTS=ROOT+'/shots'; os.makedirs(SHOTS,exist_ok=True); fails=[]
 def ok(n,c,x=''):
     print('OK   ' if c else 'FALLO',n,x if not c else '')
     if not c: fails.append(n)
 PZ={'2x2':dict(mv=['U',"R'",'F2','L','D',"B'",'x','y2',"z'"],wrong="R U F'",steps=3,key='2'),
     'pyraminx':dict(mv=['U',"U'",'L',"R'",'B','u',"l'",'r','b','y',"y'"],wrong="R U L'",steps=5,key='pyraminx'),
-    'skewb':dict(mv=['R',"R'",'L',"L'",'r',"r'",'l','b',"b'",'x2','y',"y'",'y2'],wrong="R l L'",steps=3,key='skewb')}
+    'skewb':dict(mv=['R',"R'",'L',"L'",'r',"r'",'l','b',"b'",'x2','y',"y'",'y2'],wrong="R l L'",steps=3,key='skewb'),
+    'duo':dict(mv=['U',"U'",'L',"R'",'B','y',"y'"],wrong="R U L'",steps=2,key='duo'),
+    'megaminx':dict(mv=['U','U2',"R2'",'F',"L'",'BR',"BL2",'D','DR',"DR'",'DB2','DL','DBL','DBR','y','x2'],wrong="R U F'",steps=9,key='megaminx')}
 def photos(cells,sides,state,names,d,seed):
     rnd=random.Random(seed); out=[]; per=len(cells)
     for f in range(len(state)//per):
-        W=800; g=W*.86; x0=(W-g)/2; img=Image.new('RGB',(W,W),(120,112,104)); dr=ImageDraw.Draw(img); k=rnd.uniform(.8,1.1); t=rnd.randrange(sides)
+        W=800; g=W*.86; x0=(W-g)/2; img=Image.new('RGB',(W,W),(120,112,104)); dr=ImageDraw.Draw(img); k=rnd.uniform(.8,1.1); t=rnd.randrange(sides) if len(state)>16 else 0
         for i,c in enumerate(cells):
-            mx=sum(p[0] for p in c)/len(c); my=sum(p[1] for p in c)/len(c); a=2*math.pi/sides*t; cy=.5 if sides==4 else (1-math.sqrt(3)/2)/2+math.sqrt(3)/3
+            mx=sum(p[0] for p in c)/len(c); my=sum(p[1] for p in c)/len(c); a=2*math.pi/sides*t; cy=.5 if sides>3 else (1-math.sqrt(3)/2)/2+math.sqrt(3)/3
             col=tuple(min(255,int(v*k*rnd.uniform(.94,1.06))) for v in RGB[names[state[f*per+i]]]); pts=[]
             for p in c:
                 x=mx+(p[0]-mx)*.9-.5; y=my+(p[1]-my)*.9-cy; pts.append((x0+g*(.5+x*math.cos(a)-y*math.sin(a)),x0+g*(cy+x*math.sin(a)+y*math.cos(a))))
             dr.polygon(pts,fill=col)
         p=f'{d}/{f}.jpg'; img.save(p,quality=88); out.append(p)
-    rnd.shuffle(out); return out
+    if len(state)>16: rnd.shuffle(out) # el Duo tiene tan pocas piezas que las fotos van en orden
+    else: out=[out[k] for k in (0,2,1,3)]
+    return out
 # tras animar cada giro, cada pegatina debe estar justo donde el motor dice
 ANIM="""async ([id,mv]) => {
   const {Cube3D,Poly3D,ENG}=window.__cubo,E=ENG[id],host=document.createElement('div'); host.className='scene'; host.style.cssText='--S:'+(E.POLY?120:60)+'px;position:fixed;left:0;top:0;width:360px;height:300px;z-index:99'; document.body.appendChild(host);
@@ -38,7 +42,7 @@ ANIM="""async ([id,mv]) => {
 FAST="e=>{e.max=60;e.value=60;e.dispatchEvent(new Event('input'))}"
 OVF="document.documentElement.scrollWidth-innerWidth"
 async def paint(pg,target):
-    fs=await pg.evaluate("__cubo.eng().FACES"); per=len(target)//len(fs); pos=[0,1,2,3] if len(fs)==4 else [0,2,1,5,4,3]
+    fs=await pg.evaluate("__cubo.eng().FACES"); per=len(target)//len(fs); pos=await pg.evaluate("__cubo.eng().ORDER||null") or ([0,1,2,3] if len(fs)==4 else [0,2,1,5,4,3])
     for c in fs:
         todo=await pg.evaluate("([t,c])=>[...t].map((x,i)=>i).filter(i=>t[i]===c&&__cubo.A.state[i]!==c)",[target,c])
         if not todo: continue
@@ -54,7 +58,7 @@ async def run(b,z):
     await pg.click(f'[data-puzzle="{z}"]'); await pg.screenshot(path=f'{SHOTS}/{z}_intro.png',full_page=True)
     bad=await pg.evaluate(ANIM,[z,q['mv']]); ok(z+': animaciones',not bad,bad)
     # fotos
-    info=await pg.evaluate("(()=>{let a=11;const r=()=>(a=(a*16807)%2147483647)/2147483647,E=__cubo.eng();return{t:(E.home(E.scramble(20,r).state)).join(''),cells:E.CELLS,sides:E.SIDES,names:__cubo.A.names}})()")
+    info=await pg.evaluate("(()=>{let a=11;const r=()=>(a=(a*16807)%2147483647)/2147483647,E=__cubo.eng();return{t:(E.home(E.NN===16?E.applyAlg(E.solvedState(),\"R L U' B' R\"):E.scramble(E.MEGA?60:20,r).state)).join(''),cells:E.CELLS,sides:E.SIDES,names:__cubo.A.names}})()")
     await pg.click('text=Empezar con fotos'); await pg.click('summary:has-text("una por una")'); await pg.screenshot(path=f'{SHOTS}/{z}_capture.png',full_page=True)
     with tempfile.TemporaryDirectory() as d:
         ph=photos(info['cells'],info['sides'],info['t'],info['names'],d,3); await pg.locator('input[multiple]').set_input_files(ph); await pg.wait_for_selector('text=Revisa los colores')
@@ -72,6 +76,7 @@ async def run(b,z):
     fs=await pg.evaluate("__cubo.eng().FACES"); cs=info['cells']; box=await pg.locator('.fgrid').first.bounding_box(); await pg.locator('.fgrid').first.scroll_into_view_if_needed()
     touch=True
     for i,c in enumerate(cs):
+        if z=='megaminx' and i==0: continue # el centro no se pinta
         cur=await pg.evaluate("i=>__cubo.A.state[i]",i); other=[x for x in fs if x!=cur][0]; await pg.locator('.pal').nth(fs.index(other)).click()
         r=await pg.evaluate("""([i,x,y])=>{const g=document.querySelector('.fgrid'),w=g.querySelector('.pcells')||g;w.scrollIntoView({block:'center'});const b=w.getBoundingClientRect();return[b.x+b.width*x,b.y+b.height*y]}""",[i,sum(p[0] for p in c)/len(c),sum(p[1] for p in c)/len(c)])
         before=await pg.evaluate("__cubo.A.state.join('')"); await pg.mouse.click(*r); after=await pg.evaluate("__cubo.A.state.join('')")
@@ -82,7 +87,7 @@ async def run(b,z):
     await pg.click('text=Resolver y enseñarme'); ok(z+': primer paso',f"paso 1 de {q['steps']}" in (await pg.inner_text('.st-num')).lower())
     # lo que se ve de verdad: el color en el centro de cada pegatina de las caras visibles
     if z!='2x2':
-        await pg.evaluate("window.scrollTo(0,0)"); await pg.wait_for_timeout(150); vis=[0,2] if z=='pyraminx' else [0,1,2]; per=len(cs); mal=[]
+        await pg.evaluate("window.scrollTo(0,0)"); await pg.wait_for_timeout(150); vis=[0,2] if z in('pyraminx','duo') else [0,1,2]; per=len(cs); mal=[]
         shot=f'{SHOTS}/{z}_3d.png'; await pg.screenshot(path=shot); im=Image.open(shot).convert('RGB')
         for f in vis:
             for i in range(f*per,f*per+per):
@@ -92,14 +97,14 @@ async def run(b,z):
         ok(z+': el 3D pinta todas las pegatinas visibles',not mal,mal)
     # recorrido entero
     await pg.click('.more > summary'); await pg.eval_on_selector('#speed',FAST); seen=set(); n=0; back=False
-    while n<400:
+    while n<800:
         n+=1
         if await pg.locator('.done-card').count(): break
         k=await pg.inner_text('.st-num'); has=await pg.locator('.coach .bigmove').count()
         if k not in seen and has:
             seen.add(k); await pg.screenshot(path=f'{SHOTS}/{z}_paso{k[5]}.png'); await pg.click('.stageinfo > summary'); await pg.screenshot(path=f'{SHOTS}/{z}_paso{k[5]}_info.png',full_page=True); await pg.click('.stageinfo > summary')
         await pg.click('.dock .go'); await pg.wait_for_function("!document.querySelector('.lgroup')&&!document.getAnimations().some(a=>a.effect.target.classList.contains('pivot'))")
-        if n==8: a=await pg.evaluate(K); await pg.reload(); await pg.click(f'[data-puzzle="{z}"]'); await pg.click('text=Seguir donde lo dejé'); ok(z+': sigue donde lo dejaste',a and a==await pg.evaluate(K)); await pg.click('.more > summary'); await pg.eval_on_selector('#speed',FAST)
+        if n==(2 if z=='duo' else 8): a=await pg.evaluate(K); await pg.reload(); await pg.click(f'[data-puzzle="{z}"]'); await pg.click('text=Seguir donde lo dejé'); ok(z+': sigue donde lo dejaste',a and a==await pg.evaluate(K)); await pg.click('.more > summary'); await pg.eval_on_selector('#speed',FAST)
     ok(z+': llega al final',await pg.locator('.done-card').count()==1,n); ok(z+': progreso borrado',await pg.evaluate(K) is None)
     sh=await pg.evaluate("(()=>{const c={};document.querySelectorAll('.scene .cf:not(.none) .s').forEach(e=>{const x=e.style.getPropertyValue('--sc');c[x]=(c[x]||0)+1});return Object.values(c)})()"); ok(z+': 3D resuelto',sh==[len(cs)]*len(fs),sh)
     await pg.screenshot(path=f'{SHOTS}/{z}_fin.png')
@@ -132,6 +137,7 @@ async def sizes(b,z):
         if w in(320,1440): await pg.screenshot(path=f'{SHOTS}/{z}_rev_{w}.png')
         await pg.click('text=Resolver y enseñarme'); o.append(await pg.evaluate(OVF)); vis=True
         for _ in range(5):
+            if await pg.locator('.done-card').count(): break # el Duo se acaba en pocos giros
             await pg.wait_for_timeout(450); r=await pg.evaluate("(()=>{const g=document.querySelector('.dock .go').getBoundingClientRect(),d=document.querySelector('.dock').getBoundingClientRect(),s=document.querySelector('.scene').getBoundingClientRect();return g.top>=0&&g.bottom<=innerHeight+1&&s.top>=-1&&s.bottom<=innerHeight&&(d.right<=s.left||d.left>=s.right||d.top>=s.bottom-2)})()"); vis=vis and r; await pg.click('.dock .go')
         if w in(320,844,1440): await pg.screenshot(path=f'{SHOTS}/{z}_learn_{w}.png')
         ok(f'{z} {w}x{hh}: sin scroll horizontal y con puzle y botón a la vista',max(o)<=0 and vis,(o,vis)); await ctx.close()

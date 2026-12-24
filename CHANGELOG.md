@@ -177,3 +177,14 @@ Ejecutar tras cada cambio relevante:
 - Las fotos se liberan de la memoria en cuanto se han leído.
 - Código: `build.js` calcula la CSP y la escribe en `vercel.json`; `index.html`, `sw.js` y `vercel.json` se suben siempre juntos tras `node build.js`.
 - Comprobación nueva: `python3 test/e2e_security.py`.
+
+## v3.2 · Megaminx, Axis Cube y Pyraminx Duo
+- Tres puzles nuevos en el menú, con lecciones por bloques con su porqué, «Ya lo domino», «Me he liado», «Seguir donde lo dejé», modo reto y chuleta, como los demás.
+- Megaminx en 9 pasos: estrella, esquinas y capa del medio como en el 3x3; las caras de los lados sin algoritmos nuevos (abrir, girar y cerrar), y la última cara con cuatro pasos equivalentes a los del 3x3. Se lee con 12 fotos en cualquier orden (cada cara se reconoce por el color de su centro) o pintando a mano, con paleta de 12 colores.
+- Axis Cube en 8 pasos: los 7 del 3x3 con los mismos algoritmos y niveles compartidos, explicados con las formas de las piezas, y un paso nuevo para los centros girados.
+- El Axis cambia de forma, así que no se lee con fotos: se copia pieza a pieza. El dibujo se gira hacia la pieza que toca, se elige de una lista y se gira; la app avisa si algo no puede estar así. «Me he liado» usa la misma pantalla.
+- Pyraminx Duo (pirámide de 4 triángulos por cara que no cambia de forma) en 2 pasos y un solo algoritmo, el del Skewb. Tiene tan pocas piezas que las fotos se piden en orden; si admiten más de una forma de montarlo, la app avisa.
+- Código: `src/megaminx.js` (`CuboMegaminx`), `src/duo.js` (`CuboDuo`), `src/shape.js` (`CuboShape`: base para puzles que cambian de forma), `src/axis.js` (`CuboAxis`); en `src/app.js`, `Shape3D`, `buildCopy`, `pieceSVG`, `classifyMega`, `isShape`, `isMega`, `faceEs` (`FACE_ES` pasa a llamarse `FACE_NAMES`). `src/puzzle.js` admite giros de 72 y 180 grados.
+- Funciones que no deben desaparecer: además de las anteriores, `E.put`, `E.spin`, `E.layout`, `E.rotsFor` (Axis) y `E.arrange` (Megaminx y Duo).
+- Comprobaciones: `node test/small.test.js` y `python3 test/e2e_small.py` aceptan también `megaminx` y `duo` (el primero también `axis`); nueva `python3 test/e2e_axis.py`.
+- Sin probar todavía: fotos de un Megaminx y un Pyraminx Duo reales (solo con imágenes generadas) y copiar un Axis Cube real.

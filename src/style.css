@@ -341,3 +341,19 @@ html.tv .pface .stk.cell:focus-visible::after { background: #000; }
 .view.poly.letters text { display: block; }
 .cut { position: absolute; background: var(--plastic); }
 .frame-empty:not(.hidden) ~ .poly-overlay polygon { stroke-opacity: .3; }
+
+/* Megaminx y puzles que cambian de forma */
+:root { --inside: #3a474b; }
+.flip .pcells, .flip .pbase { transform: rotate(180deg); }
+.shape3d { display: block; width: 100%; height: 100%; overflow: visible; }
+.shape3d path { stroke: var(--plastic); stroke-width: .35; stroke-linejoin: round; } .shape3d .base { fill: var(--plastic); } .shape3d .s { stroke: none; }
+.shape3d .i0 { fill: #2f3b3f; } .shape3d .i1 { fill: #3d4a4e; } .shape3d .i2 { fill: #55646a; }
+.shape3d .ghost .s { fill: #7f8b8e; } .shape3d .hl .base { fill: var(--accent); } .shape3d .hl path { stroke: var(--accent); } .shape3d .hl .base, .shape3d .hl .in { stroke-width: 1.4; }
+.psvg { display: block; width: 100%; height: 100%; } .psvg path { stroke: var(--plastic); stroke-width: .025; stroke-linejoin: round; }
+.pcpic { display: block; width: 4.5rem; height: 4.5rem; }
+.copybox .stage3d { --H: clamp(13rem, 38vh, 26rem); background: none; }
+.copy { display: flex; flex-direction: column; gap: var(--s3); }
+.tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.75rem, 1fr)); gap: var(--s2); }
+.tpc { appearance: none; aspect-ratio: 1; min-width: var(--tap); padding: var(--s1); border: 2px solid var(--line); border-radius: var(--r-md); background: var(--surface); cursor: pointer; }
+.tpc.on { border-color: var(--accent); background: var(--accent-soft); } .tpc.used { opacity: .4; }
+@media (min-width: 700px) { .copybox { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); align-items: center; } }

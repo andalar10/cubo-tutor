@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cubo Tutor</title>
-<meta name="description" content="Aprende a resolver los cubos 2x2, 3x3, 4x4 y 5x5, el Pyraminx y el Skewb, paso a paso, a partir de fotos.">
+<meta name="description" content="Aprende a resolver los cubos 2x2, 3x3, 4x4 y 5x5, el Pyraminx, el Pyraminx Duo, el Skewb, el Megaminx y el Axis Cube, paso a paso, a partir de fotos.">
 <meta name="theme-color" content="#0a6c85">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
@@ -358,6 +358,22 @@ html.tv .pface .stk.cell:focus-visible::after { background: #000; }
 .view.poly.letters text { display: block; }
 .cut { position: absolute; background: var(--plastic); }
 .frame-empty:not(.hidden) ~ .poly-overlay polygon { stroke-opacity: .3; }
+
+/* Megaminx y puzles que cambian de forma */
+:root { --inside: #3a474b; }
+.flip .pcells, .flip .pbase { transform: rotate(180deg); }
+.shape3d { display: block; width: 100%; height: 100%; overflow: visible; }
+.shape3d path { stroke: var(--plastic); stroke-width: .35; stroke-linejoin: round; } .shape3d .base { fill: var(--plastic); } .shape3d .s { stroke: none; }
+.shape3d .i0 { fill: #2f3b3f; } .shape3d .i1 { fill: #3d4a4e; } .shape3d .i2 { fill: #55646a; }
+.shape3d .ghost .s { fill: #7f8b8e; } .shape3d .hl .base { fill: var(--accent); } .shape3d .hl path { stroke: var(--accent); } .shape3d .hl .base, .shape3d .hl .in { stroke-width: 1.4; }
+.psvg { display: block; width: 100%; height: 100%; } .psvg path { stroke: var(--plastic); stroke-width: .025; stroke-linejoin: round; }
+.pcpic { display: block; width: 4.5rem; height: 4.5rem; }
+.copybox .stage3d { --H: clamp(13rem, 38vh, 26rem); background: none; }
+.copy { display: flex; flex-direction: column; gap: var(--s3); }
+.tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.75rem, 1fr)); gap: var(--s2); }
+.tpc { appearance: none; aspect-ratio: 1; min-width: var(--tap); padding: var(--s1); border: 2px solid var(--line); border-radius: var(--r-md); background: var(--surface); cursor: pointer; }
+.tpc.on { border-color: var(--accent); background: var(--accent-soft); } .tpc.used { opacity: .4; }
+@media (min-width: 700px) { .copybox { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); align-items: center; } }
 
 </style>
 </head>
@@ -2391,7 +2407,11 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
       for (k = 0; k < NN; k++) s[k] = k;
       for (k = 0; k < NN; k++) if (dot(PTS[k], ax) > m.min) { var j = KEY[key(turn(ax, m.deg, PTS[k]))]; if (j === undefined) throw new Error('geometría ' + name); s[j] = k; }
       SRC[name] = s; MOVES[name] = { axis: ax, deg: m.deg, min: m.min };
-      if (m.deg === 90) {
+      if (m.deg === 180) return; // media vuelta: es su propia inversa
+      if (m.deg === 72) { // quintos de vuelta (Megaminx): X, X2, X2' y X'
+        var s2 = after(s, s); SRC[name + '2'] = s2; SRC[name + "2'"] = after(s2, s); SRC[name + "'"] = after(s2, s2);
+        MOVES[name + '2'] = { axis: ax, deg: 144, min: m.min }; MOVES[name + "2'"] = { axis: ax, deg: -144, min: m.min };
+      } else if (m.deg === 90) {
         SRC[name + '2'] = after(s, s); MOVES[name + '2'] = { axis: ax, deg: 180, min: m.min }; SRC[name + "'"] = after(after(s, s), s);
       } else SRC[name + "'"] = after(s, s);
       MOVES[name + "'"] = { axis: ax, deg: -m.deg, min: m.min };
@@ -2431,7 +2451,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     }
 
     E = {
-      FACES: FACES, NF: NF, NN: NN, CELLS: spec.cells, SIDES: spec.sides, MID: spec.mid, FRAMES: spec.frames, PTS: PTS, MOVES: MOVES,
+      SRC: SRC, FACES: FACES, NF: NF, NN: NN, CELLS: spec.cells, SIDES: spec.sides, MID: spec.mid, FRAMES: spec.frames, PTS: PTS, MOVES: MOVES,
       compose: compose, applySrc: applySrc, track: track, solvedState: solvedState, rotateFaceBlock: rotateFaceBlock, postures: postures, at: at,
       parseAlg: CS.parseAlg, invertToken: CS.invertToken, invertAlg: CS.invertAlg,
       applyMove: function (st, m) { if (!SRC[m]) throw new Error('movimiento desconocido: ' + m); return applySrc(st, SRC[m]); },
@@ -3211,11 +3231,848 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
 
 </script>
 <script>
-/* Cubo Tutor — interfaz: fotos → colores → tutor 3D. Requiere CuboSolver (3x3), CuboSolver4, CuboSolver5, CuboPuzzle, CuboSolver2, CuboPyraminx y CuboSkewb. */
+/* Cubo Tutor — Pyraminx Duo: modelo y solucionador en dos pasos, con lecciones explicadas.
+ * Puntas (intuitivo) → centros (un solo algoritmo de cuatro giros, una vez como mucho).
+ * Estado: 16 letras, caras F (delante), L (izquierda), R (derecha) y D (abajo), 4 por cara: arriba, abajo izq., centro, abajo dcha.
+ * Giros: U, L, R, B = una punta con los tres centros que la rodean, un tercio de vuelta. Las puntas nunca cambian de sitio.
+ * Requiere CuboPuzzle y CuboPyraminx (comparte la geometría). window.CuboDuo / module.exports.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./puzzle.js'), require('./pyraminx.js'));
+  else root.CuboDuo = factory(root.CuboPuzzle, root.CuboPyraminx);
+})(typeof self !== 'undefined' ? self : this, function (P, PX) {
+  'use strict';
+  var HT = Math.sqrt(3) / 2, OY = (1 - HT) / 2, VN = ['U', 'L', 'R', 'B'], mv = { y: PX.MOVES.y, w: PX.MOVES.w };
+  function pt(row, i) { return [0.5 + (i - row / 2) / 2, OY + row * HT / 2]; }
+  VN.forEach(function (k) { mv[k] = { axis: PX.MOVES[k].axis, deg: 120, min: 0 }; });
+  var E = P.make({ faces: 'FLRD', sides: 3, mid: PX.MID, frames: PX.FRAMES, moves: mv,
+    cells: [[pt(0, 0), pt(1, 1), pt(1, 0)], [pt(1, 0), pt(2, 1), pt(2, 0)], [pt(1, 0), pt(1, 1), pt(2, 1)], [pt(1, 1), pt(2, 2), pt(2, 1)]] });
+  E.POLY = true; E.NAMES = PX.NAMES; E.mirror = PX.mirror;
+  E.scramble = function (n, rnd) { var s; do { s = E.scrambleWith(VN, n, rnd); } while (E.isSolved(s.state)); return s; };
+
+  /* ------------------------------------------------------------------- piezas */
+  // las tres pegatinas de cada punta, en sentido horario
+  var CORNER = {}, FIRST = { U: 0, L: 1, R: 3, B: 5 }, CENTER = [2, 6, 10, 14], POST = E.postures(['y', 'w']);
+  VN.forEach(function (n) { var a = FIRST[n], b = E.track([a], n)[0]; CORNER[n] = [a, b, E.track([b], n)[0]]; });
+  function face(i) { return E.FACES[(i / 4) | 0]; }
+  function cyc(a) { var s = a.join('') + a.join(''); return [s.slice(0, 3), s.slice(1, 4), s.slice(2, 5)].sort()[0]; }
+  function colors(st, n) { return CORNER[n].map(function (i) { return st[i]; }); }
+  var VCOL = {}; VN.forEach(function (n) { VCOL[cyc(CORNER[n].map(face))] = n; });
+  function cornerAt(st, n) { return VCOL[cyc(colors(st, n))]; }
+  function twist(st, n) { return CORNER[n].map(face).indexOf(st[CORNER[n][0]]); } // giros horarios que lleva dados la punta
+  // postura de casa: arriba la punta sin amarillo y detrás la que no tiene verde
+  E.home = function (st) {
+    for (var i = 0; i < POST.length; i++) { var t = E.applySrc(st, POST[i].src); if (cornerAt(t, 'U') === 'U' && cornerAt(t, 'B') === 'B') return t; }
+    return st.slice();
+  };
+  E.start = E.home;
+  function untwist(st) { var out = []; VN.forEach(function (n) { var k = twist(st, n); if (k) out.push({ n: n, m: turnBack(st, n) }); }); return out; }
+  function turnBack(st, n) { return st[CORNER[n][0]] === face(CORNER[n][1]) ? n : n + "'"; } // la pegatina que va una cara más allá llega con un giro horario
+  function swapY(st) { return [[], ['y'], ["y'"]].filter(function (y) { return E.isSolved(E.applyAlg(E.applyAlg(st, y), ALG.swap)); })[0]; }
+  E.validate = function (st0) {
+    var e = E.count(st0); if (e.length) return { ok: false, errors: e };
+    var st = E.home(st0), seen = {};
+    if (VN.some(function (n) { return cornerAt(st, n) !== n; })) e.push({ code: 'axialP' });
+    CENTER.forEach(function (i) { seen[st[i]] = 1; }); if (Object.keys(seen).length !== 4) e.push({ code: 'centersD' });
+    if (!e.length) { untwist(st).forEach(function (x) { st = E.applyAlg(st, x.m); }); if (!E.isSolved(st) && !swapY(st)) e.push({ code: 'centersDswap' }); }
+    return { ok: !e.length, errors: e };
+  };
+  function score(st) { var h = E.home(st), s = {}; CENTER.forEach(function (i) { s[h[i]] = 1; }); return Object.keys(s).length + 2 * VN.filter(function (n) { return cornerAt(h, n) === n; }).length; }
+  // 4 fotos en cualquier orden y giro → puzle
+  E.arrange = function (st0) {
+    var best = null, homes = {};
+    [st0, E.mirror(st0)].forEach(function (st, mir) {
+      var faces = [0, 1, 2, 3].map(function (f) { return [0, 1, 2].map(function (t) { return E.rotateFaceBlock(st, f, t).slice(f * 4, f * 4 + 4); }); });
+      [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]].forEach(function (o, oi) {
+        for (var t = 0; t < 27; t++) {
+          var ts = [t % 3, ((t / 3) | 0) % 3, (t / 9) | 0], s = faces[0][0]; o.forEach(function (f, k) { s = s.concat(faces[f][ts[k]]); });
+          var ok = E.validate(s).ok, sc = ok ? 99 : score(s), cost = (oi ? 2 : 0) + ts.filter(Boolean).length + mir * 0.5;
+          if (ok) homes[E.home(s).join('') + mir] = 1;
+          if (!best || sc > best.sc || (sc === best.sc && cost < best.cost)) best = { sc: sc, cost: cost, state: s, exact: ok, mirror: !!mir };
+        }
+      });
+    });
+    best.state = E.home(best.state); best.many = Object.keys(homes).length > 1; return best;
+  };
+
+  /* ---------------------------------------------------------------- lecciones */
+  var ALG = { swap: "R' L R L'" }, VES = { U: 'la de arriba', L: 'la de la izquierda', R: 'la de la derecha', B: 'la de detrás' };
+  function stage1(S) {
+    var D = S.nm('D'), todo = untwist(S.state);
+    ['L', 'R', 'B', 'U'].forEach(function (n) {
+      var x = todo.filter(function (t) { return t.n === n; })[0]; if (!x) return;
+      S.add(1, 'Punta: ' + VES[n], n === 'U' ? 'La punta de arriba no tiene ' + D + '. Gírala hasta que cada uno de sus tres colores coincida con las puntas de abajo de esa cara.'
+        : 'La punta' + VES[n].slice(2) + ' tiene que girar hasta que su ' + D + ' mire al suelo.',
+        [{ label: 'Gira la punta' + VES[n].slice(2) + ' (' + x.m + ')', alg: x.m, why: 'Con la punta giran también los tres centros de alrededor. No importa: los centros vienen después. Las otras tres puntas no se mueven.' }], CORNER[n]);
+    });
+  }
+  function stage2(S) {
+    if (E.isSolved(S.state)) return;
+    var y = swapY(S.state), m = E.parseAlg(ALG.swap), base = S.state[14]; if (!y) throw new Error('centros');
+    S.add(2, 'Cambia los centros por parejas', 'Los cuatro centros están cambiados de dos en dos. Mira el centro de la base: es de color ' + S.nm(base) + '. Pon delante la cara que tiene las puntas de color ' + S.nm(base) + ' y haz el algoritmo una vez.',
+      [{ label: 'Gira el Pyraminx Duo: las puntas de color ' + S.nm(base) + ', delante', alg: y, why: 'Así las parejas quedan en su sitio: delante con la base, y derecha con izquierda.' }].concat(S.isLearn('d2') ? [
+        { label: 'Ida (' + m.slice(0, 2).join(' ') + ')', alg: m.slice(0, 2), why: 'La derecha al revés y la izquierda del derecho. Las puntas se desordenan un momento.' },
+        { label: 'Vuelta (' + m.slice(2).join(' ') + ')', alg: m.slice(2), why: 'Los mismos dos giros, deshechos en el mismo orden. Las puntas vuelven a su sitio y los centros quedan cambiados.' }]
+        : [{ label: 'El algoritmo', alg: ALG.swap, why: 'Las puntas vuelven a su sitio.' }]), CENTER);
+  }
+  E.solve = function (state, opts) { return P.run(E, state, opts, [stage1, stage2]); };
+
+  /* --------------------------------------------------------------- el curso */
+  E.ALG = ALG; E.LAST = 2; E.LEVEL = { 2: 'd2' }; E.PARTS = { CORNER: CORNER, CENTER: CENTER };
+  E.LABELS = (function () { var o = {}; VN.forEach(function (n) { CORNER[n].forEach(function (i) { o[i] = n; }); }); return o; })();
+  E.VIEW = { rx: -22, ry: -50, scale: 0.74, dy: 0.2 };
+  var ND = { U: 'la punta de arriba', L: 'la punta de la izquierda', R: 'la punta de la derecha', B: 'la punta de detrás' };
+  E.moveHow = function (t) {
+    var inv = t[1] === "'";
+    if (t[0] === 'y') return 'Gira el Pyraminx Duo entero, con la base abajo, hacia la ' + (inv ? 'derecha' : 'izquierda') + ': otra cara pasa a estar delante. No cambia la mezcla.';
+    return 'Gira ' + ND[t[0]] + ', con los tres centros que la rodean, un tercio de vuelta ' + (inv ? 'al revés que las agujas del reloj' : 'como las agujas del reloj') + ', mirando esa punta de frente.';
+  };
+  E.moveShort = function (t) { return t[0] === 'y' ? 'todo el Pyraminx Duo hacia la ' + (t[1] ? 'derecha' : 'izquierda') : ND[t[0]] + (t[1] ? ', antihorario' : ', horario'); };
+  E.NOTATION = ['U', "U'", 'L', "L'", 'R', "R'", 'B', "B'", 'y', "y'"];
+  E.noteText = 'Cada letra es una punta: U arriba, L izquierda, R derecha y B detrás. Al girarla se mueven también los tres centros que la rodean. Sin nada es como las agujas del reloj, mirando la punta de frente. Con apóstrofo (R\'), al revés. Cada giro es un tercio de vuelta.';
+  E.wholeText = 'La y en cursiva gira el Pyraminx Duo entero: cambia la cara que miras, pero no la mezcla.';
+  E.course = function (nm) {
+    var D = nm('D');
+    return [
+      { n: 1, full: 'Puntas', short: 'Puntas', kind: { tag: 'Intuitivo', cls: 'int', line: 'Como mucho, un giro por cada punta.' }, memo: 'Las puntas solo giran sobre sí mismas. No puedes estropear una al girar otra.',
+        why: 'Las cuatro puntas nunca cambian de sitio, solo giran. Son la referencia, como los centros del cubo: dicen de qué color es cada cara.',
+        how: ['Sujétalo con la punta que no tiene ' + D + ' arriba.', 'Gira cada una de las tres puntas de abajo hasta que su ' + D + ' mire al suelo.', 'Gira la de arriba hasta que sus colores coincidan con los de las puntas de abajo en cada cara.'],
+        check: 'En cada cara, las tres puntas son del mismo color. Los centros todavía pueden no coincidir.', goal: 'Gira las cuatro puntas hasta que cada cara tenga las tres del mismo color.', algs: [], pics: [[['F', 'F', '-', 'F'], 'Cada cara, así']] },
+      { n: 2, full: 'Centros', short: 'Centros', kind: { tag: 'Memorizar', cls: 'mem', line: 'El único algoritmo, y son cuatro giros. Se hace una sola vez.' }, memo: 'Memorizarlo: R\' L · R L\'. Derecha, izquierda, y las dos de vuelta. Es el mismo del Skewb y la primera mitad del último del Pyraminx.', chunks: [2, 2],
+        why: 'Con las puntas bien, los centros o están todos bien o están cambiados de dos en dos. No hay más casos, y por eso basta con un algoritmo.',
+        how: ['Si los centros coinciden con sus puntas, ya está resuelto.', 'Si no, mira de qué color es el centro de la base.', 'Pon delante la cara que tiene las puntas de ese color.', 'Haz el algoritmo una vez.'],
+        check: 'Cada cara es de un solo color: el Pyraminx Duo está resuelto.', goal: 'Cambia los centros de sitio sin mover las puntas.', algs: [['Cambiar dos parejas', ALG.swap, 'Delante con la base, y derecha con izquierda.']], pics: [[['F', 'F', 'D', 'F'], 'Delante'], [['D', 'D', 'F', 'D'], 'La base']] }
+    ];
+  };
+  return E;
+});
+
+</script>
+<script>
+/* Cubo Tutor — Megaminx: modelo y solucionador por capas, con lecciones explicadas.
+ * Estrella → esquinas → capa del medio → caras de los lados (dos pasos) → última cara con los cuatro pasos de la última capa del 3x3.
+ * Estado: 132 letras, 12 caras × 11 pegatinas: centro, 5 aristas y 5 esquinas. Letras de cara en FACES; los giros llevan los nombres de NAME.
+ * En los pasos de los lados cada pieza se coloca con una búsqueda corta en la que lo ya hecho vuelve siempre a su sitio.
+ * Requiere CuboPuzzle y CuboSolver. window.CuboMegaminx / module.exports.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./puzzle.js'), require('./solver.js'));
+  else root.CuboMegaminx = factory(root.CuboPuzzle, root.CuboSolver);
+})(typeof self !== 'undefined' ? self : this, function (P, CS) {
+  'use strict';
+  /* ---------------------------------------------------------------- geometría */
+  // U arriba; F R G H L alrededor (G y H, detrás); D abajo y a b c d e alrededor de ella, empezando por delante a la derecha
+  var FACES = 'UFRGHLDabcde', RING = 'FRGHL', LOW = 'abcde';
+  var NAME = { U: 'U', F: 'F', R: 'R', G: 'BR', H: 'BL', L: 'L', D: 'D', a: 'DR', b: 'DBR', c: 'DB', d: 'DBL', e: 'DL' };
+  var rad = Math.PI / 180, EL = Math.atan(0.5), N = { U: [0, 1, 0], D: [0, -1, 0] }, i;
+  function dir(az, el) { return [Math.sin(az * rad) * Math.cos(el), Math.sin(el), Math.cos(az * rad) * Math.cos(el)]; }
+  for (i = 0; i < 5; i++) { N[RING[i]] = dir(72 * i, EL); N[LOW[i]] = dir(36 + 72 * i, -EL); }
+  function neg(v) { return v.map(function (x) { return -x; }); }
+  // una cara en 2D: pentágono con una punta arriba. Aristas entre los vértices i e i+1; esquinas en el vértice i
+  var CR = 0.52, CY = 0.53, T = 0.36, V5 = [0, 1, 2, 3, 4].map(function (k) { var a = (72 * k - 90) * rad; return [0.5 + CR * Math.cos(a), CY + CR * Math.sin(a)]; });
+  function on(k, t) { var a = V5[k % 5], b = V5[(k + 1) % 5]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+  var inner = V5.map(function (v, k) { var a = on(k, T), b = on(k + 4, 1 - T); return [a[0] + b[0] - v[0], a[1] + b[1] - v[1]]; }); // esquinas del pentágono central
+  var cells = [inner];
+  for (i = 0; i < 5; i++) cells.push([on(i, T), on(i, 1 - T), inner[(i + 1) % 5], inner[i]]);
+  for (i = 0; i < 5; i++) cells.push([V5[i], on(i, T), inner[i], on(i + 4, 1 - T)]);
+  // radio de la cara cuando está a distancia 1 del centro
+  var R5 = Math.tan((180 - 2 * Math.atan((1 + Math.sqrt(5)) / 2) / rad) / 2 * rad) / Math.cos(36 * rad), k5 = R5 / CR;
+  var frames = FACES.split('').map(function (f) {
+    var n = N[f], up = f === 'U' ? neg(N.F) : f === 'D' ? neg(N.a) : RING.indexOf(f) >= 0 ? [0, -1, 0] : [0, 1, 0], d = P.dot(up, n);
+    up = P.unit(up.map(function (x, j) { return x - n[j] * d; }));
+    var u = P.cross(up, n).map(function (x) { return x * k5; }), v = up.map(function (x) { return -x * k5; });
+    return { o: n.map(function (x, j) { return x - u[j] * 0.5 - v[j] * CY; }), u: u, v: v };
+  });
+  // el corte de una capa pasa por donde acaban las pegatinas de la cara vecina
+  var MIN = (function () { var g = frames[1], p = on(2, T); p = [on(1, 1 - T), on(3, T)][0]; return P.dot(N.U, g.o.map(function (o, j) { return o + g.u[j] * p[0] + g.v[j] * p[1]; })); })();
+  var mv = { y: { axis: N.U, deg: 72, min: -9 }, x2: { axis: dir(18, 0), deg: 180, min: -9 }, w: { axis: N.F, deg: 72, min: -9 } }; // w solo se usa por dentro, para probar posturas
+  FACES.split('').forEach(function (f) { mv[NAME[f]] = { axis: N[f], deg: 72, min: MIN }; });
+  var E = P.make({ faces: FACES, cells: cells, sides: 5, mid: [0.5, CY], frames: frames, moves: mv }), SRC = E.SRC;
+  E.POLY = true; E.MEGA = true;
+  E.NAMES = { U: 'blanco', F: 'verde', R: 'rojo', G: 'azul', H: 'amarillo', L: 'morado', D: 'gris', a: 'crema', b: 'rosa', c: 'lima', d: 'naranja', e: 'celeste' };
+  E.invertToken = function (t) { return t === 'x2' ? t : t.slice(-1) === "'" ? t.slice(0, -1) : t + "'"; };
+  E.invertAlg = function (a) { return E.parseAlg(a).reverse().map(E.invertToken); };
+  var TURN = ['', '2', "2'", "'"];
+  E.scramble = function (n, rnd) {
+    rnd = rnd || Math.random; var alg = [], last = ''; n = n * 2;
+    while (alg.length < n) { var m = NAME[FACES[(rnd() * 12) | 0]]; if (m === last) continue; last = m; alg.push(m + TURN[(rnd() * 4) | 0]); }
+    return { state: E.applyAlg(E.solvedState(), alg), alg: alg };
+  };
+
+  /* ------------------------------------------------------------------- piezas */
+  // cada pieza es la lista de sus pegatinas, en sentido horario; se saca de la geometría: pegatinas que siempre viajan juntas
+  function faceI(s) { return (s / 11) | 0; }
+  function letter(s) { return FACES[faceI(s)]; }
+  var EDGES = [], CORNERS = [], AT = [];
+  (function () {
+    var sig = {}, names = Object.keys(NAME).map(function (f) { return NAME[f]; });
+    for (var s = 0; s < 132; s++) { if (s % 11 === 0) continue; var k = (s % 11 < 6 ? 'e' : 'c') + names.map(function (m) { return SRC[m][s] !== s ? 1 : 0; }).join(''); (sig[k] = sig[k] || []).push(s); }
+    Object.keys(sig).forEach(function (k) {
+      var p = sig[k];
+      if (p.length === 3) { var a = N[letter(p[0])], b = N[letter(p[1])], c = N[letter(p[2])]; if (P.dot(P.cross(a, b), c) > 0) p = [p[0], p[2], p[1]]; }
+      (p.length === 2 ? EDGES : CORNERS).push(p); p.forEach(function (x) { AT[x] = p; });
+    });
+  })();
+  var PIECES = EDGES.concat(CORNERS), SLOT = {}, HOMEOF = {};
+  PIECES.forEach(function (p) { p.forEach(function (_, r) { var q = p.slice(r).concat(p.slice(0, r)); HOMEOF[q.map(letter).join('')] = q; }); SLOT[p.map(letter).sort().join('')] = p; });
+  function slot(l) { return SLOT[l.split('').sort().join('')]; }
+  // pieza que hay en unas pegatinas: devuelve su hueco de casa en el mismo orden, o undefined si esos colores no pueden ir juntos
+  function idAt(st, p) { return HOMEOF[p.map(function (x) { return st[x]; }).join('')]; }
+  E.PARTS = { EDGES: EDGES, CORNERS: CORNERS, slot: slot, idAt: idAt };
+
+  var POST = E.postures(['y', 'w']);
+  function centers(st) { var o = ''; for (var f = 0; f < 12; f++) o += st[f * 11]; return o; }
+  E.home = function (st) { for (var j = 0; j < POST.length; j++) { var s = POST[j].src; if (st[s[0]] === 'U' && st[s[11]] === 'F') return E.applySrc(st, s); } return st.slice(); };
+  E.start = E.home;
+  function parity(a) { var s = 0; a.forEach(function (x, j) { for (var k = j + 1; k < a.length; k++) if (x > a[k]) s++; }); return s % 2; }
+  E.validate = function (st0) {
+    var e = E.count(st0); if (e.length) return { ok: false, errors: e };
+    var st = E.home(st0); if (centers(st) !== FACES) return { ok: false, errors: [{ code: 'centersM' }] };
+    var seen = {}, bad = 0, dup = 0, flip = 0, tw = 0, ep = [], cp = [];
+    PIECES.forEach(function (p) {
+      var q = idAt(st, p); if (!q) { bad++; return; }
+      var h = AT[q[0]], ix = PIECES.indexOf(h); if (seen[ix]) dup++; seen[ix] = 1;
+      if (p.length === 2) { ep.push(ix); if (q[0] !== h[0]) flip++; } else { cp.push(ix); tw += h.indexOf(q[0]); }
+    });
+    if (bad) e.push({ code: 'pieceM' }); else if (dup) e.push({ code: 'duplicate' });
+    else { if (flip % 2) e.push({ code: 'flip' }); if (tw % 3) e.push({ code: 'twist' }); if (parity(ep) || parity(cp)) e.push({ code: 'parity' }); }
+    return { ok: !e.length, errors: e };
+  };
+  // giros de caras sueltas que hacen encajar las piezas: se colocan de una en una, cada cara junto a otra ya puesta
+  // primero exigiendo que encajen todas (rápido y seguro) y, si algún color está mal leído, buscando la que más encaja
+  function fitRotations(st) { return fit(st, true) || fit(st, false); }
+  function fit(st, strict) {
+    var order = [0, 1, 2, 5, 3, 4, 7, 11, 8, 10, 9, 6], best = null, budget = strict ? 40000 : 150000, rots = order.map(function (f) { return [0, 1, 2, 3, 4].map(function (t) { return E.rotateFaceBlock(st, f, t).slice(f * 11, f * 11 + 11); }); });
+    var closed = order.map(function () { return []; }), left = []; PIECES.forEach(function (p) { closed[Math.max.apply(null, p.map(function (x) { return order.indexOf(faceI(x)); }))].push(p); });
+    for (var s = 11, n = 0; s >= 0; s--) { left[s] = n; n += closed[s].length; }
+    var cur = st.slice();
+    (function rec(k, sc, used, cost) {
+      if (budget-- < 0) return;
+      if (k === 12) { if (!best || sc > best.sc || (sc === best.sc && cost < best.cost)) best = { sc: sc, cost: cost, state: cur.slice() }; return; }
+      var f = order[k], opt = [];
+      for (var t = 0; t < 5; t++) {
+        rots[k][t].forEach(function (c, j) { cur[f * 11 + j] = c; });
+        var add = 0, u = null; closed[k].forEach(function (p) { var q = idAt(cur, p); if (!q) return; var h = AT[q[0]][0]; if (used[h] || (u && u[h])) return; (u = u || {})[h] = 1; add++; });
+        opt.push({ t: t, add: add, u: u });
+      }
+      opt.sort(function (a, b) { return b.add - a.add || Math.min(a.t, 5 - a.t) - Math.min(b.t, 5 - b.t); });
+      opt.forEach(function (o) {
+        if (strict && (best || o.add < closed[k].length)) return;
+        if (best && (sc + o.add + left[k] < best.sc || (best.sc === 50 && sc + o.add + left[k] < 50))) return;
+        rots[k][o.t].forEach(function (c, j) { cur[f * 11 + j] = c; }); rec(k + 1, sc + o.add, Object.assign({}, used, o.u), cost + Math.min(o.t, 5 - o.t));
+      });
+    })(0, 0, {}, 0);
+    return best;
+  }
+  E.autoFixRotations = function (st) { var b = fitRotations(st); return b && E.validate(b.state).ok ? [b] : []; };
+  // 12 caras ya en su sitio (por el color del centro), con cualquier giro → puzle
+  E.arrange = function (st) {
+    var out = new Array(132); for (var f = 0; f < 12; f++) { var to = FACES.indexOf(st[f * 11]); for (var j = 0; j < 11; j++) out[to * 11 + j] = st[f * 11 + j]; }
+    var b = fitRotations(out); return { state: b.state, exact: E.validate(b.state).ok, many: false };
+  };
+
+  /* ------------------------------------------------- buscador de maniobras */
+  // Una maniobra es un giro suelto de una cara libre, o «abre, gira, cierra» (A B A'). Solo se usan las que dejan en su sitio lo ya hecho.
+  var FAR = { U: 0, F: 0, R: 0, DR: 0.2, L: 0.2, DL: 0.4, BR: 0.6, BL: 0.8, D: 1, DBR: 1.4, DBL: 1.6, DB: 2 };
+  var MACROS = null, ALLF = FACES.split('').map(function (f) { return NAME[f]; });
+  function destOf(src) { var d = []; src.forEach(function (j, k) { d[j] = k; }); return d; }
+  function macros() {
+    if (MACROS) return MACROS; MACROS = [];
+    ALLF.forEach(function (a) {
+      TURN.forEach(function (t) { MACROS.push({ alg: [a + t], cost: 1 + FAR[a] + (t.length && t !== "'" ? 0.2 : 0), src: SRC[a + t] }); });
+      ALLF.forEach(function (b) {
+        var fa = a === b ? null : ALLF.indexOf(b); if (fa === null || P.dot(N[FACES[ALLF.indexOf(a)]], N[FACES[fa]]) < 0) return; // solo caras que se tocan
+        TURN.forEach(function (t) { TURN.forEach(function (u) {
+          var alg = [a + t, b + u, E.invertToken(a + t)]; MACROS.push({ alg: alg, cost: 3.6 + 2 * FAR[a] + FAR[b] + (t.length > 1 || t === '2' ? 0.8 : 0) + (u.length > 1 || u === '2' ? 0.2 : 0), src: E.compose(alg) });
+        }); });
+      });
+    });
+    // las del 3x3, en cualquier rincón: el ciclo de las esquinas (X' Z' X Z) y el de las aristas del medio (Z' X' Z X Z Y Z' Y' y su espejo)
+    ALLF.forEach(function (x, i) { ALLF.forEach(function (z, j) {
+      if (i === j || P.dot(N[FACES[i]], N[FACES[j]]) < 0) return;
+      [["'", ''], ['', "'"]].forEach(function (s) { [["'", ''], ['', "'"]].forEach(function (r) {
+        var alg = [x + s[0], z + r[0], x + s[1], z + r[1]]; MACROS.push({ alg: alg, cost: 5.5 + 2 * FAR[x] + 2 * FAR[z], src: E.compose(alg), kind: 'cycle' });
+      }); });
+      ALLF.forEach(function (y, k) {
+        if (k === i || k === j || P.dot(N[FACES[k]], N[FACES[j]]) < 0 || P.dot(N[FACES[k]], N[FACES[i]]) < 0) return;
+        var cw = P.dot(P.cross(N[FACES[i]], N[FACES[k]]), N[FACES[j]]) > 0, p = cw ? "'" : '', q = cw ? '' : "'";
+        var alg = [z + p, x + p, z + q, x + q, z + q, y + q, z + p, y + p]; MACROS.push({ alg: alg, cost: 10 + 2 * (FAR[x] + FAR[y] + FAR[z]), src: E.compose(alg), kind: 'edge' });
+      });
+    }); });
+    MACROS.forEach(function (m) { m.to = destOf(m.src); });
+    return MACROS;
+  }
+  // Lleva las pegatinas from (una, o dos si viajan en pareja) a alguno de los destinos goals sin descolocar las pegatinas lock. Dijkstra con cubetas de décimas.
+  function search(from, goals, lock) {
+    var ms = macros().filter(function (m) { for (var k = 0; k < lock.length; k++) if (m.src[lock[k]] !== lock[k]) return false; return true; });
+    var two = from.length > 1, enc = function (a) { return two ? a[0] * 132 + a[1] : a[0]; }, G = {}, dist = {}, prev = {}, done = {}, B = [[enc(from)]], b, i, j;
+    goals.forEach(function (g) { G[enc(g)] = 1; }); dist[enc(from)] = 0;
+    for (b = 0; b < B.length; b++) for (i = 0; B[b] && i < B[b].length; i++) {
+      var c = B[b][i]; if (done[c]) continue; done[c] = 1;
+      if (G[c]) { var out = []; while (prev[c]) { out.unshift(prev[c].m); c = prev[c].p; } return { ms: out, cost: b / 10 }; }
+      var x = two ? (c / 132) | 0 : c, y = c % 132;
+      for (j = 0; j < ms.length; j++) {
+        var m = ms[j], t = two ? m.to[x] * 132 + m.to[y] : m.to[x], d = b + Math.round(m.cost * 10);
+        if (t !== c && !done[t] && (dist[t] === undefined || d < dist[t])) { dist[t] = d; prev[t] = { p: c, m: m }; (B[d] = B[d] || []).push(t); }
+      }
+    }
+    return null;
+  }
+
+  /* ---------------------------------------------------------------- lecciones */
+  var ALG = { cornerIn: "R' DR' R DR", midRight: "DR' R' DR R DR F DR' F'", midLeft: "DR F DR' F' DR' R' DR R", cross: "F R U R' U' F'", edges: "R' U' R U' R' U2 R", corners: "U2 R U2' L' U2 R' U2' L", twist: "R' DR' R DR" };
+  var ES = { U: 'la cara de arriba', F: 'la cara de delante', R: 'la cara de la derecha', L: 'la cara de la izquierda', BR: 'la cara de detrás a la derecha', BL: 'la cara de detrás a la izquierda',
+    DR: 'la cara de abajo a la derecha', DL: 'la cara de abajo a la izquierda', D: 'la cara de abajo del todo', DBR: 'la cara de abajo, detrás a la derecha', DBL: 'la cara de abajo, detrás a la izquierda', DB: 'la cara de abajo, detrás' };
+  var Y = [[], ['y'], ['y2'], ["y2'"], ["y'"]], U = [[], ['U'], ['U2'], ["U2'"], ["U'"]];
+  function flat(a) { return [].concat.apply([], a); }
+  function cyc5(i) { return ((i % 5) + 5) % 5; }
+  // pegatinas del hueco cuyas caras son esas letras, en ese orden
+  function at(l) { return l.split('').map(function (c) { return slot(l).filter(function (s) { return letter(s) === c; })[0]; }); }
+  function want(st, l) { return at(l).map(function (s) { return st[faceI(s) * 11]; }); } // colores que van en ese hueco
+  function find(st, cols) {
+    for (var j = 0; j < PIECES.length; j++) { var p = PIECES[j]; if (p.length !== cols.length) continue; var o = cols.map(function (c) { return p.filter(function (s) { return st[s] === c; })[0]; }); if (o.indexOf(undefined) < 0) return o; }
+  }
+  function good(st, l) { return at(l).every(function (s) { return st[s] === st[faceI(s) * 11]; }); }
+  function turnAz(l, k) { return l.split('').map(function (f) { var a = RING.indexOf(f), b = LOW.indexOf(f); return a >= 0 ? RING[cyc5(a + k)] : b >= 0 ? LOW[cyc5(b + k)] : f; }).join(''); }
+  function allAround(l) { return [0, 1, 2, 3, 4].map(function (k) { return turnAz(l, k); }); }
+  function names(S, cols) { return cols.map(function (c) { return S.nm(c); }).join('-'); }
+  function whereEs(p) { // dónde está una pieza, por las caras que toca
+    var fs = p.map(letter), up = fs.indexOf('U') >= 0, dn = fs.indexOf('D') >= 0, z = 0, x = 0; fs.forEach(function (f) { z += N[f][2]; x += N[f][0]; });
+    var lo = fs.filter(function (f) { return LOW.indexOf(f) >= 0; }).length, h = up ? 'arriba' : dn ? 'abajo del todo' : lo > 1 ? 'por debajo de la mitad' : lo ? 'a media altura' : 'justo debajo de la cara de arriba';
+    return h + ', ' + (z > 0.35 ? 'delante' : z < -0.35 ? 'detrás' : 'en un lado') + (x > 0.35 ? ' a la derecha' : x < -0.35 ? ' a la izquierda' : '');
+  }
+  // maniobras → bloques con su porqué. Los giros sueltos seguidos van en un solo bloque
+  function blocks(ms, what) {
+    var out = [];
+    ms.forEach(function (m) {
+      var last = out[out.length - 1], a = m.alg;
+      if (a.length === 1) {
+        if (last && last.one) { last.alg = last.alg.concat(a); last.label = 'Acerca ' + what + ' (' + last.alg.join(' ') + ')'; return; }
+        out.push({ one: true, alg: a.slice(), label: 'Acerca ' + what + ' (' + a[0] + ')', why: 'Aquí giras caras que todavía no tienen nada hecho, así que no puedes estropear nada.' }); return;
+      }
+      if (a.length === 3) out.push({ alg: a, label: 'Abre, gira y cierra (' + a.join(' ') + ')', why: a[0] + ' abre: mueve algo que ya tenías hecho, y es normal. ' + a[1] + ' lleva ' + what + ' por el hueco. ' + a[2] + ' es el primer giro al revés: cierra y deja lo hecho como estaba.' });
+      else if (a.length === 4) out.push({ alg: a, label: 'Ciclo de cuatro giros (' + a.join(' ') + ')', why: 'Es el ciclo de las esquinas del paso 2, hecho en otras dos caras: dos giros y los mismos dos al revés. Gira y mueve solo unas pocas piezas.' });
+      else { out.push({ alg: a.slice(0, 4), label: 'Algoritmo de las aristas, primera mitad (' + a.slice(0, 4).join(' ') + ')', why: 'Es el mismo del paso 3, hecho en este rincón. La primera mitad abre el hueco.' }); out.push({ alg: a.slice(4), label: 'Algoritmo de las aristas, segunda mitad (' + a.slice(4).join(' ') + ')', why: 'La segunda mitad mete la arista y cierra. No pares entre las dos mitades.' }); }
+    });
+    return out.map(function (b) { return { label: b.label, alg: b.alg, why: b.why }; });
+  }
+  // de los cinco huecos iguales que hay alrededor, el que menos giros necesita, ya puesto delante a la derecha
+  function pick(S, l, pair, lockOf) {
+    var best = null;
+    Y.forEach(function (y) {
+      var st = E.applyAlg(S.state, y); if (good(st, l) && (!pair || good(st, pair))) return;
+      var p = find(st, want(st, l)), q = pair && find(st, want(st, pair)), from = [p[0]], to = [at(l)[0]]; if (pair) { from.push(q[0]); to.push(at(pair)[0]); }
+      var r = search(from, [to], lockOf(st)); if (!r) return;
+      var c = r.cost + (y.length ? 0.7 : 0); if (!best || c < best.c) best = { c: c, y: y, st: st, ms: r.ms, p: p, q: q };
+    });
+    return best;
+  }
+  function lockGood(st, ls) { return flat(ls.filter(function (l) { return good(st, l); }).map(at)); }
+  function back(y) { return E.invertAlg(y); }
+  var YWHY = 'Solo cambia la cara que miras. La cara de arriba sigue arriba.';
+
+  var STAR = allAround('UF'), TOPC = allAround('UFR'), MIDE = allAround('FR'); // con el blanco arriba
+  function stage1(S) {
+    var W = S.nm('U'), ok = STAR.filter(function (l) { return good(S.state, l); }), g;
+    if (ok.length) S.add(1, 'Aristas que ya están bien', 'Ya tienes en su sitio ' + (ok.length > 1 ? 'las aristas ' : 'la arista ') + P.joinEs(ok.map(function (l) { return names(S, want(S.state, l)); })) + '. Las respetaremos.', [], flat(ok.map(at)));
+    for (g = 0; g < 6; g++) {
+      var b = pick(S, 'UF', null, function (st) { return lockGood(st, STAR); }); if (!b) break;
+      var nm = names(S, want(b.st, 'UF')), p0 = E.track(b.p, back(b.y));
+      S.add(1, 'Estrella: arista ' + nm, 'La arista ' + nm + ' está ' + whereEs(b.p) + '. Su sitio es arriba, delante, pegada al centro ' + S.nm(b.st[11]) + ' y con el ' + W + ' mirando arriba.',
+        [{ label: 'Gira el Megaminx: el centro ' + S.nm(b.st[11]) + ', delante', alg: b.y, why: YWHY }].concat(blocks(b.ms, 'la arista')), p0);
+    }
+    if (!STAR.every(function (l) { return good(S.state, l); })) throw new Error('estrella');
+  }
+  function stage2(S) {
+    var W = S.nm('U'), learn = S.isLearn('m2');
+    for (var g = 0; g < 8; g++) {
+      var best = null;
+      Y.forEach(function (y) {
+        var st = E.applyAlg(S.state, y); if (good(st, 'UFR')) return;
+        var p = find(st, want(st, 'UFR')), r = search([p[0]], at('aFR').map(function (x) { return [x]; }), lockGood(st, STAR.concat(TOPC)));
+        var sim = E.applyAlg(st, flat(r.ms.map(function (m) { return m.alg; }))), n = 0; while (!good(sim, 'UFR')) { sim = E.applyAlg(sim, ALG.cornerIn); if (++n > 6) throw new Error('esquina'); }
+        var c = r.cost + n * 3 + y.length; if (!best || c < best.c) best = { c: c, y: y, st: st, p: p, ms: r.ms, n: n };
+      });
+      if (!best) break;
+      var n = best.n, nm = names(S, want(best.st, 'UFR')), gs = [{ label: 'Gira el Megaminx: el hueco, arriba delante a la derecha', alg: best.y, why: YWHY }].concat(blocks(best.ms, 'la esquina'));
+      if (learn) for (var k = 0; k < n; k++) gs.push({ label: 'Ciclo ' + (k + 1) + ' de ' + n + ': ' + ALG.cornerIn, alg: ALG.cornerIn, why: k ? (k === n - 1 ? 'Al acabar, la esquina está en su hueco con el ' + W + ' arriba.' : 'Todavía no está bien: haz otro ciclo sin cambiar nada.') : 'La esquina está justo debajo de su hueco. Es tu ciclo R\' D\' R D del 3x3: aquí la cara de abajo se llama DR, la que toca a la vez a F y a R.' + (n > 1 ? ' La esquina sube, baja y va girando.' : ' Con una vez basta.') });
+      else gs.push({ label: 'Repite ' + ALG.cornerIn + ' ' + n + (n === 1 ? ' vez' : ' veces'), alg: flat(Array.apply(null, Array(n)).map(function () { return E.parseAlg(ALG.cornerIn); })), why: 'No te pares a mitad: repite hasta que el ' + W + ' mire arriba.' });
+      S.add(2, 'Esquina ' + nm, 'La esquina ' + nm + ' está ' + whereEs(best.p) + '. Se lleva justo debajo de su hueco, y se sube repitiendo el ciclo ' + ALG.cornerIn + (n > 1 ? ' (aquí ' + n + ' veces)' : '') + '.', gs, E.track(best.p, back(best.y)));
+    }
+    if (!TOPC.every(function (l) { return good(S.state, l); })) throw new Error('esquinas blancas');
+  }
+  function stage3(S) {
+    var learn = S.isLearn('m3');
+    for (var g = 0; g < 8; g++) {
+      var best = null;
+      Y.forEach(function (y) {
+        var st = E.applyAlg(S.state, y); if (good(st, 'FR')) return;
+        var p = find(st, want(st, 'FR')), lock = lockGood(st, STAR.concat(TOPC, MIDE)), r = search(p, [at('aR'), at('Fa')], lock), out = null; // p: [verde, rojo]
+        // está metida en su hueco del revés: primero se saca
+        if (!r || r.ms.some(function (m) { return m.kind === 'edge'; })) { var s2 = E.applyAlg(st, ALG.midRight), p2 = find(s2, want(st, 'FR')), r2 = search(p2, [at('aR'), at('Fa')], lock); if (r2 && (!r || r2.cost + 10 < r.cost)) { r = r2; out = true; } }
+        if (!r) return;
+        var sim = E.applyAlg(E.applyAlg(st, out ? ALG.midRight : []), flat(r.ms.map(function (m) { return m.alg; }))), right = good(E.applyAlg(sim, ALG.midRight), 'FR'), alg = right ? ALG.midRight : ALG.midLeft;
+        if (!good(E.applyAlg(sim, alg), 'FR')) return;
+        var c = r.cost + (out ? 10 : 0) + y.length; if (!best || c < best.c) best = { c: c, y: y, st: st, p: p, ms: r.ms, out: out, alg: E.parseAlg(alg), right: right };
+      });
+      if (!best) break;
+      var nm = names(S, want(best.st, 'FR')), gs = [{ label: 'Gira el Megaminx: el hueco, delante a la derecha', alg: best.y, why: YWHY }];
+      if (best.out) gs.push({ label: 'Sácala de la capa del medio', alg: ALG.midRight, why: 'Está en su hueco, pero del revés. El mismo algoritmo la saca porque mete otra pieza en su lugar.' });
+      gs = gs.concat(blocks(best.ms, 'la arista'));
+      var F = S.nm(best.st[11]), R = S.nm(best.st[22]);
+      if (learn) gs.push({ label: 'Abre el hueco (' + best.alg.slice(0, 4).join(' ') + ')', alg: best.alg.slice(0, 4), why: 'La arista está en la cara DR y su color de fuera ya coincide con el centro ' + (best.right ? F : R) + '. La primera mitad aparta lo que hay en el hueco.' }, { label: 'Mete la arista (' + best.alg.slice(4).join(' ') + ')', alg: best.alg.slice(4), why: 'La segunda mitad la mete entre el ' + F + ' y el ' + R + ' y vuelve a cerrar la capa del ' + S.nm('U') + '.' });
+      else gs.push({ label: 'Métela en su hueco', alg: best.alg, why: 'Es el algoritmo del paso 3 del 3x3, con DR en lugar de D.' });
+      S.add(3, 'Arista ' + nm, 'La arista ' + nm + ' está ' + whereEs(best.p) + '. Va entre los centros ' + F + ' y ' + R + '. Se prepara en la cara DR, junto al centro de su color, y se mete con el algoritmo de la capa del medio.', gs, E.track(best.p, back(best.y)));
+    }
+    if (!MIDE.every(function (l) { return good(S.state, l); })) throw new Error('capa del medio');
+    S.add(3, 'Voltea el Megaminx', 'La parte del ' + S.nm('U') + ' está hecha. Voltea el Megaminx: el ' + S.nm('U') + ' queda abajo y el ' + S.nm('D') + ' arriba. Desde aquí se sube cara a cara.', [{ label: 'Voltea el Megaminx entero', alg: 'x2', why: 'A partir de ahora el ' + S.nm('D') + ' siempre arriba.' }]);
+  }
+  // con el blanco abajo
+  var BASE = allAround('Da').concat(allAround('Dab'), allAround('ab')), VA = allAround('Fa'), VE = allAround('Fe'), VC = allAround('Fae'), UC = allAround('FRa'), UE = allAround('FR');
+  function pairText(S, b, a, c) { return 'Son la esquina ' + names(S, want(b.st, a)) + ' (' + whereEs(b.p) + ') y la arista ' + names(S, want(b.st, c)) + ' (' + whereEs(b.q) + '). '; }
+  function stage4(S) {
+    for (var g = 0; g < 12; g++) {
+      var lock = function (st) { // caras con la V completa y, de la que está a medias, su primera arista
+        return flat(BASE.map(at)).concat(flat(VC.map(function (v, k) { return good(st, v) && good(st, VA[k]) && good(st, VE[k]) ? at(v).concat(at(VA[k]), at(VE[k])) : k === 0 && good(st, VA[0]) ? at(VA[0]) : []; })));
+      };
+      // primero se acaba la V empezada (la de delante); si no hay, se empieza la más barata
+      var full = good(S.state, 'Fae') && good(S.state, 'Fe') && good(S.state, 'Fa'), b;
+      if (!full && good(S.state, 'Fa')) {
+        var st = S.state, p = find(st, want(st, 'Fae')), q = find(st, want(st, 'Fe')), r = search([p[0], q[0]], [[at('Fae')[0], at('Fe')[0]]], lock(st)); if (!r) throw new Error('V');
+        b = { st: st, p: p, q: q, ms: r.ms };
+        S.add(4, 'V del centro ' + S.nm(st[11]) + ': esquina y otra arista', pairText(S, b, 'Fae', 'Fe') + 'Se llevan juntas a la punta de abajo de la cara de delante, al lado de la arista que ya has puesto.', blocks(b.ms, 'la pareja'), p.concat(q)); continue;
+      }
+      var best = null;
+      Y.forEach(function (y) {
+        var s = E.applyAlg(S.state, y); if (good(s, 'Fae') && good(s, 'Fe') && good(s, 'Fa')) return;
+        var pp = find(s, want(s, 'Fa')), rr = search([pp[0]], [[at('Fa')[0]]], lock(s)); if (!rr) return;
+        var c = rr.cost + (y.length ? 0.7 : 0); if (!best || c < best.c) best = { c: c, y: y, st: s, p: pp, ms: rr.ms };
+      });
+      if (!best) break;
+      var nm = names(S, want(best.st, 'Fa')), C = S.nm(best.st[11]);
+      S.add(4, 'V del centro ' + C + ': primera arista', (best.ms.length ? 'La arista ' + nm + ' está ' + whereEs(best.p) + '. ' : 'La arista ' + nm + ' ya está en su sitio. ') + 'Va en la cara de delante, en el lado de abajo a la derecha: entre el centro ' + C + ' y el centro ' + S.nm(best.st[77]) + '.',
+        [{ label: 'Gira el Megaminx: el centro ' + C + ', delante', alg: best.y, why: YWHY }].concat(blocks(best.ms, 'la arista')), E.track(best.p, back(best.y)));
+    }
+  }
+  function stage5(S) {
+    var lock = function (st) { return flat(BASE.concat(VA, VE, VC).map(at)).concat(flat(UC.map(function (c, k) { return good(st, c) && good(st, UE[k]) ? at(c).concat(at(UE[k])) : []; }))); };
+    for (var g = 0; g < 8; g++) {
+      var b = pick(S, 'FRa', 'FR', lock); if (!b) break;
+      var F = S.nm(b.st[11]), R = S.nm(b.st[22]);
+      S.add(5, 'Pareja ' + F + '-' + R, pairText(S, b, 'FRa', 'FR') + 'Van una encima de otra entre los centros ' + F + ' y ' + R + '. Mientras las llevas solo se abre un hueco cada vez.', [{ label: 'Gira el Megaminx: el hueco, delante a la derecha', alg: b.y, why: YWHY }].concat(blocks(b.ms, 'la pareja')), E.track(b.p.concat(b.q), back(b.y)));
+    }
+    if (!BASE.concat(VA, VE, VC, UC, UE).every(function (l) { return good(S.state, l); })) throw new Error('lados');
+  }
+
+  /* ------------------------------------------------------------- última cara */
+  var UED = allAround('UF'), UCO = allAround('UFR'), TOPS = UED.map(function (l) { return at(l)[0]; }), POSN = ['delante', 'a la derecha', 'detrás a la derecha', 'detrás a la izquierda', 'a la izquierda'];
+  function las(a) { return P.joinEs(a.map(function (x) { return x.replace(/^a la/, 'la'); })); }
+  // cómo se coloca cada dibujo antes del algoritmo de la cruz: siempre igual, para que crezca (aristas buenas: delante, dcha., detrás dcha., detrás izda., izda.)
+  var PICS = [['00010', 'Una: detrás a la izquierda'], ['00111', 'Tres seguidas: las dos de detrás y la izquierda'], ['01011', 'Dos y una suelta: la suelta, a la derecha']];
+  function upMask(st) { return TOPS.map(function (s) { return st[s] === st[0] ? 1 : 0; }).join(''); }
+  // búsqueda en anchura: giro previo + algoritmo, hasta que done
+  function reps(st, pres, alg, done, max, allow) {
+    var fr = [{ st: st, seq: [] }], a = E.compose(alg);
+    for (var d = 1; d <= max; d++) {
+      var nx = []; for (var j = 0; j < fr.length; j++) for (var k = 0; k < pres.length; k++) { if (allow && !allow(E.applyAlg(fr[j].st, pres[k]))) continue; var t = E.applySrc(E.applyAlg(fr[j].st, pres[k]), a), s = fr[j].seq.concat([pres[k]]); if (done(t)) return s; nx.push({ st: t, seq: s }); }
+      fr = nx;
+    }
+    throw new Error('última cara: sin solución');
+  }
+  function stage6(S) {
+    var Yc = S.nm('D'), full = function (t) { return upMask(t) === '11111'; }; if (full(S.state)) return;
+    reps(S.state, U, ALG.cross, full, 3, function (t) { return PICS.some(function (p) { return p[0] === upMask(t); }); }).forEach(function (u) {
+      var st = S.state, n = upMask(st).split('1').length - 1, t = E.applyAlg(st, u), m = upMask(t), w = POSN.filter(function (_, k) { return m[k] === '1'; }), end = upMask(E.applyAlg(t, ALG.cross)).split('1').length - 1, a = E.parseAlg(ALG.cross);
+      var gs = [{ label: 'Gira la cara de arriba para colocar el dibujo', alg: u, why: 'Con el dibujo así, cada vez salen más aristas de color ' + Yc + '.' }];
+      if (S.isLearn('m6')) gs.push({ label: 'Abre con la cara de delante (F)', alg: a.slice(0, 1), why: 'Igual que en el 3x3: F mete las aristas de arriba en la zona donde trabaja el movimiento del medio.' }, { label: "Movimiento del medio (R U R' U')", alg: a.slice(1, 5), why: 'Da la vuelta a dos aristas de arriba.' }, { label: "Cierra (F')", alg: a.slice(5), why: 'Mira arriba: ahora tiene que haber ' + end + ' aristas con el ' + Yc + ' arriba' + (end === 5 ? ', la estrella completa.' : '. Vuelve a colocar el dibujo y repite.') });
+      else gs.push({ label: 'Algoritmo de la cruz', alg: ALG.cross, why: 'Da la vuelta a dos aristas de arriba cada vez.' });
+      S.add(6, 'Estrella de arriba', 'Arriba hay ' + n + (n === 1 ? ' arista' : ' aristas') + ' con el ' + Yc + ' mirando arriba. ' + (u.length ? 'Gira la cara de arriba' : 'Déjala como está') + ': ' + (w.length === 1 ? 'la buena tiene que quedar ' : 'las buenas tienen que quedar ') + P.joinEs(w) + '. Después, el algoritmo de la cruz del 3x3.', gs, TOPS);
+    });
+  }
+  function edgeFit(st) { return UED.filter(function (l) { return good(st, l); }).length; }
+  function stage7(S) {
+    var fix = function (t) { return U.filter(function (u) { return edgeFit(E.applyAlg(t, u)) === 5; })[0]; }, u0 = fix(S.state), hl = flat(UED.map(at));
+    if (!u0) reps(S.state, U, ALG.edges, fix, 3).forEach(function (u, idx) {
+      var st = E.applyAlg(S.state, u), ok = UED.map(function (l, k) { return good(st, l) ? POSN[k] : null; }).filter(Boolean), a = E.parseAlg(ALG.edges), gs = [{ label: 'Gira la cara de arriba', alg: u, why: ok.length ? 'Las aristas que coinciden con su centro tienen que quedar ' + P.joinEs(ok) + '.' : 'Desde aquí el algoritmo deja las aristas más cerca de su orden.' }];
+      if (S.isLearn('m7')) gs.push({ label: 'Primera parte (' + a.slice(0, 4).join(' ') + ')', alg: a.slice(0, 4), why: 'Es tu algoritmo de las aristas del 3x3. Cambia de sitio tres aristas (delante, derecha e izquierda) y no toca las dos de detrás.' }, { label: 'Segunda parte (' + a.slice(4).join(' ') + ')', alg: a.slice(4), why: 'Ojo: U2 son dos quintos de vuelta, no media vuelta. Al acabar, las caras de los lados vuelven a estar hechas.' });
+      else gs.push({ label: 'Algoritmo de las aristas', alg: ALG.edges, why: 'Rota tres aristas de arriba: las de delante, la derecha y la izquierda.' });
+      S.add(7, 'Aristas de arriba en su sitio', (idx ? 'Todavía no coinciden las cinco. ' : 'Mira el color de fuera de cada arista de arriba: tiene que ser el del centro que tiene debajo. ') + (ok.length ? 'Gira la cara de arriba hasta que coincidan las de ' + las(ok) + ' y haz el algoritmo.' : 'Coloca la cara de arriba como en el 3D y haz el algoritmo.'), gs, hl);
+    });
+    u0 = fix(S.state); if (u0.length) S.add(7, 'Alinea la cara de arriba', 'Las cinco aristas ya van en orden: gira la cara de arriba hasta que cada una coincida con su centro.', [{ label: 'Gira la cara de arriba', alg: u0 }], hl);
+  }
+  function placed(st, l) { return want(st, l).slice().sort().join() === at(l).map(function (s) { return st[s]; }).sort().join(); }
+  function stage8(S) {
+    var all = function (t) { return UCO.every(function (l) { return placed(t, l); }); }; if (all(S.state)) return;
+    var CP = ['delante a la derecha', 'detrás a la derecha', 'detrás del todo', 'detrás a la izquierda', 'delante a la izquierda'];
+    reps(S.state, Y, ALG.corners, all, 4).forEach(function (y, idx) {
+      var st = E.applyAlg(S.state, y), ok = UCO.map(function (l, k) { return placed(st, l) ? CP[k] : null; }).filter(Boolean), a = E.parseAlg(ALG.corners), hl = flat(UCO.filter(function (l) { return !placed(S.state, l); }).map(at));
+      var gs = [{ label: 'Gira el Megaminx entero para colocarlo', alg: y, why: 'Las dos esquinas que el algoritmo no toca son la de delante a la derecha y la de detrás a la derecha.' }];
+      if (S.isLearn('m8')) gs.push({ label: 'Primera mitad (' + a.slice(0, 4).join(' ') + ')', alg: a.slice(0, 4), why: 'Es tu algoritmo de las esquinas del 3x3, con U2 donde allí hay U. Va alternando: arriba, derecha, arriba, izquierda.' }, { label: 'Segunda mitad (' + a.slice(4).join(' ') + ')', alg: a.slice(4), why: 'Lo mismo con los giros de R y de L al revés. Tres esquinas cambian de sitio y todo lo demás vuelve.' });
+      else gs.push({ label: 'Algoritmo de las esquinas', alg: ALG.corners, why: 'Rota las tres esquinas de la izquierda y de detrás.' });
+      S.add(8, 'Esquinas de arriba en su sitio', (idx ? 'Aún no están las cinco. ' : 'Una esquina está en su sitio si sus tres colores son los de las tres caras que toca, aunque esté girada. ') + (ok.length ? 'Con el Megaminx así, ' + (ok.length > 1 ? 'están bien las esquinas de ' : 'está bien la esquina de ') + P.joinEs(ok) + '. ' : 'Ahora mismo no hay ninguna. ') + 'El algoritmo rota tres y no toca las dos de la derecha.', gs, hl);
+    });
+  }
+  function stage9(S) {
+    if (E.isSolved(S.state)) return;
+    var Yc = S.nm('D'), k, up = at('UFR')[0], hl = at('UFR');
+    for (k = 0; k < 5; k++) {
+      var n = 0, sim = S.state, gs = []; while (sim[up] !== 'D') { sim = E.applyAlg(sim, ALG.twist); if (++n > 5) throw new Error('giro'); }
+      if (S.isLearn('m9')) for (var j = 0; j < n; j++) gs.push({ label: 'Ciclo ' + (j + 1) + ' de ' + n + ': ' + ALG.twist, alg: ALG.twist, why: j === n - 1 ? 'Su ' + Yc + ' ya mira arriba. Esta esquina está lista.' : (j ? '' : 'La esquina gira sobre sí misma. Las caras de abajo se desordenan un momento: es normal. ') + 'Su ' + Yc + ' todavía no mira arriba: haz otro ciclo.' });
+      else if (n) gs.push({ label: 'Repite ' + ALG.twist + ' ' + n + ' veces', alg: flat(Array.apply(null, Array(n)).map(function () { return E.parseAlg(ALG.twist); })), why: 'No cambies de esquina hasta que su ' + Yc + ' mire arriba.' });
+      gs.push({ label: 'Gira solo la cara de arriba: viene la siguiente esquina', alg: 'U', why: k === 4 ? 'Con este quinto giro todo vuelve a su sitio.' : '' });
+      S.add(9, 'Esquina ' + (k + 1) + ' de 5' + (n ? '' : ' (ya orientada)'), k ? (n ? 'Sigue con la siguiente esquina. No gires el Megaminx entero.' : 'Esta ya está orientada: pasa a la siguiente girando la cara de arriba.') : 'Último paso, igual que en el 3x3. La esquina que se arregla es siempre la de arriba, delante a la derecha: repite ' + ALG.twist + ' hasta que su ' + Yc + ' mire arriba. Después gira solo la cara de arriba. IMPORTANTE: no gires el Megaminx entero hasta el final.', gs, hl);
+    }
+  }
+  E.solve = function (state, opts) { return P.run(E, state, opts, [stage1, stage2, stage3, stage4, stage5, stage6, stage7, stage8, stage9]); };
+
+  /* --------------------------------------------------------------- el curso */
+  E.ALG = ALG; E.LAST = 9; E.LEVEL = { 2: 'm2', 3: 'm3', 6: 'm6', 7: 'm7', 8: 'm8', 9: 'm9' };
+  E.LABELS = (function () { var o = {}; FACES.split('').forEach(function (f, k) { o[k * 11] = NAME[f]; }); return o; })();
+  E.VIEW = { rx: -28, ry: -18, scale: 0.64, dy: 0 };
+  E.FACE_ES = {}; FACES.split('').forEach(function (f) { E.FACE_ES[f] = ES[NAME[f]].replace('la cara de ', '').replace(/^la /, ''); });
+  E.ORDER = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 6];
+  function parse(t) { var m = /^([A-Zxy]+)(2?)('?)$/.exec(t); return { b: m[1], two: !!m[2], inv: !!m[3] }; }
+  E.moveHow = function (t) {
+    var m = parse(t), am = m.two ? 'dos quintos de vuelta' : 'un quinto de vuelta';
+    if (m.b === 'x') return 'Voltea el Megaminx entero: lo de arriba pasa abajo. No cambia la mezcla.';
+    if (m.b === 'y') return 'Gira el Megaminx entero, sin inclinarlo, ' + am + ' hacia la ' + (m.inv ? 'derecha' : 'izquierda') + ': ' + (m.two ? 'pasa delante la segunda cara de ese lado.' : 'la cara de al lado pasa a estar delante.') + ' No cambia la mezcla.';
+    return 'Gira ' + ES[m.b] + ' ' + am + (m.inv ? ' al revés que' : ' como') + ' las agujas del reloj' + (m.b === 'U' ? ' (hacia la ' + (m.inv ? 'derecha' : 'izquierda') + ')' : ', mirándola de frente') + '.';
+  };
+  E.moveShort = function (t) {
+    var m = parse(t);
+    if (m.b === 'x') return 'voltea todo el Megaminx'; if (m.b === 'y') return 'todo el Megaminx hacia la ' + (m.inv ? 'derecha' : 'izquierda') + (m.two ? ', dos caras' : '');
+    return ES[m.b].replace('la cara de ', 'cara de ') + (m.two ? ', dos quintos' : '') + (m.inv ? ', antihorario' : ', horario');
+  };
+  E.NOTATION = ['U', "U'", 'U2', "U2'", 'F', 'R', 'L', 'BR', 'BL', 'DR', 'DL', 'DBR', 'DBL', 'DB', 'D', 'y', 'x2'];
+  E.noteText = 'Cada letra es una cara: U arriba, F delante, R derecha, L izquierda, BR y BL detrás. Las que empiezan por D son las de abajo: DR toca a la vez a F y a R, y DL a F y a L. Sin nada es un quinto de vuelta como las agujas del reloj, mirando la cara de frente. Con apóstrofo (R\'), al revés. Con 2 (U2), dos quintos: ojo, no es media vuelta.';
+  E.wholeText = 'La y en cursiva gira el Megaminx entero y x2 lo voltea: cambia la cara que miras, pero no la mezcla.';
+  E.hold = function (nm) { return 'Sujeta el Megaminx con el centro ' + nm('U') + ' arriba y el ' + nm('F') + ' delante. A la derecha queda el ' + nm('R') + '.'; };
+  E.course = function (nm) {
+    var W = nm('U'), D = nm('D'), INT = function (l) { return { tag: 'Intuitivo', cls: 'int', line: l }; }, UND = function (l) { return { tag: 'Entender', cls: 'und', line: l }; }, MEM = function (l) { return { tag: 'Memorizar', cls: 'mem', line: l }; };
+    // dibujo de una cara: c centro, aristas (delante, derecha, detrás dcha., detrás izda., izquierda) y esquinas
+    function star(m, col, co) { var o = [col]; [2, 1, 0, 4, 3].forEach(function (cell, k) { o[1 + cell] = m[k] === '1' ? col : '-'; }); for (var k = 0; k < 5; k++) o[6 + k] = co ? col : '-'; return o; }
+    return [
+      { n: 1, full: 'Estrella ' + (W === 'blanco' ? 'blanca' : W), short: 'Estrella', kind: INT('Aquí no hay nada que memorizar: es la cruz del 3x3 con cinco puntas.'), memo: 'Llevar cada arista a su centro con los giros que veas. Casi todo está libre todavía.',
+        why: 'El Megaminx se resuelve como el 3x3: por capas y con piezas que ya conoces. Los centros no se mueven y dicen de qué color es cada cara. Cambia que hay doce caras y que cada giro es un quinto de vuelta.', how: ['Pon el centro ' + W + ' arriba.', 'Busca una arista con ' + W + ' y mira su otro color: va pegada a ese centro.', 'Bájala o acércala con caras que aún no tengan nada hecho y súbela a su sitio.', 'Comprueba siempre los dos colores, no solo el ' + W + '.'],
+        check: 'Arriba hay una estrella de color ' + W + ' y cada punta coincide con el centro de su lado.', goal: 'Coloca las cinco aristas con ' + W + ' alrededor de su centro.', algs: [], pics: [[star('11111', 'U'), 'Estrella hecha']] },
+      { n: 2, full: 'Esquinas de la primera cara', short: 'Esquinas', kind: UND('El paso 2 del 3x3: una receta corta que se repite.'), memo: 'Entenderlo: el ciclo sube la esquina a su hueco y la va girando.', chunks: [4],
+        why: 'Con la estrella hecha faltan las cinco esquinas de esa cara. Es el mismo ciclo que ya usas en el 3x3. Lo único nuevo es el nombre: la cara que hace de «abajo» es DR, la que toca a la vez a la de delante y a la de la derecha.', how: ['Busca una esquina con ' + W + ' y mira sus otros dos colores: su hueco está entre esos dos centros.', 'Pon ese hueco arriba, delante a la derecha.', 'Lleva la esquina justo debajo.', 'Repite ' + ALG.cornerIn + ' hasta que el ' + W + ' mire arriba (1, 3 o 5 veces).'],
+        check: 'La cara de arriba es toda de color ' + W + ' y las esquinas coinciden con los centros de los lados.', goal: 'Completa la cara de color ' + W + '.', algs: [['Subir la esquina', ALG.cornerIn, 'Tu R\' D\' R D, con DR en lugar de D.']], pics: [[star('11111', 'U', 1), 'Cara completa']] },
+      { n: 3, full: 'Capa del medio', short: 'Medio', kind: UND('El paso 3 del 3x3, con sus dos versiones: derecha e izquierda.'), memo: 'Entenderlo: una mitad abre el hueco y la otra mete la arista. Es el mismo del 3x3, con DR en lugar de D.', chunks: [4, 4],
+        why: 'Son las cinco aristas que van entre las caras de alrededor. Se meten desde la cara DR con el algoritmo que ya conoces.', how: ['Busca una arista sin ' + W + ' que vaya entre dos caras de alrededor.', 'Pon su hueco delante a la derecha.', 'Llévala a la cara DR, con su color de fuera junto al centro que coincide.', 'Si está junto a F, va a la derecha; si está junto a R, va a la izquierda.'],
+        check: 'Cada cara de alrededor tiene bien las dos aristas de los lados y todo lo de arriba.', goal: 'Coloca las cinco aristas que unen las caras de alrededor.', algs: [['Desde la cara de delante', ALG.midRight, 'La arista está entre F y DR.'], ['Desde la cara de la derecha', ALG.midLeft, 'La arista está entre R y DR.']] },
+      { n: 4, full: 'Las V de los lados', short: 'V de los lados', kind: UND('Lo nuevo del Megaminx. No hay algoritmo: abrir, girar y cerrar.'), memo: 'Entenderlo: abres con un giro, mueves la pieza y cierras con el primer giro al revés. Lo hecho siempre vuelve.', chunks: [3],
+        why: 'Con el ' + W + ' abajo, cada cara de alrededor es un pentágono con la punta hacia abajo. Esa punta tiene una esquina y dos aristas: una V. Hay mucho sitio libre arriba, así que se hace razonando.', how: ['Pon delante la cara que quieres hacer, con el ' + D + ' arriba.', 'Coloca primero una arista de la V.', 'Busca la esquina de la punta y la otra arista, júntalas arriba y mételas a la vez.', 'Repite con las cinco caras.', 'Hay muchas formas de llevar las piezas: la app elige una corta, pero la tuya también vale si lo hecho vuelve a su sitio.'],
+        check: 'Las cinco caras de alrededor tienen hecha la punta de abajo: una esquina y dos aristas.', goal: 'Completa la V de abajo de las cinco caras de alrededor.', algs: [['Abrir, girar y cerrar', "R U R'", 'Es la idea, no una receta fija: cambian las caras según dónde esté la pieza.']], pics: [[['F', 'F', '-', '-', '-', 'F', 'F', '-', '-', '-', '-'], 'La V de una cara, con la punta abajo', true]] },
+      { n: 5, full: 'Las parejas de los lados', short: 'Parejas', kind: UND('Lo mismo que el paso anterior, con menos sitio libre.'), memo: 'Entenderlo: juntas la esquina con su arista arriba y las bajas a la vez entre dos caras.', chunks: [3],
+        why: 'Entre cada dos caras de alrededor falta una esquina y, encima, una arista. Van siempre juntas, así que se colocan de una vez.', how: ['Pon el hueco delante a la derecha.', 'Busca la esquina y la arista que llevan los colores de esas dos caras.', 'Llévalas arriba y júntalas con la cara U.', 'Abre el hueco, mételas y cierra.'],
+        check: 'Todo está hecho menos la cara de color ' + D + ' y la fila de arriba de los lados.', goal: 'Coloca las cinco parejas de esquina y arista entre las caras de alrededor.', algs: [['Abrir, girar y cerrar', "R U R'", 'La idea es la misma. Casi siempre hacen falta dos.']] },
+      { n: 6, full: 'Estrella de arriba', short: 'Estrella final', kind: MEM('El algoritmo de la cruz del 3x3, sin cambiar nada.'), memo: 'Memorizarlo en tres trozos: F · R U R\' U\' · F\'.', chunks: [1, 4, 1],
+        why: 'Solo queda la última cara y se hace con los mismos cuatro pasos que la última capa del 3x3. El primero es poner las aristas con el ' + D + ' hacia arriba.', how: ['Cuenta las aristas de arriba con el ' + D + ' hacia arriba: siempre hay 1, 3 o 5.', 'Coloca el dibujo girando la cara de arriba, como en las figuras.', 'Haz el algoritmo y vuelve a mirar.'],
+        check: 'Arriba se ve una estrella de color ' + D + '.', goal: 'Pon las cinco aristas con el ' + D + ' mirando arriba.', algs: [['Cruz de la última capa', ALG.cross, 'El mismo del 3x3.']], pics: PICS.map(function (p) { return [star(p[0], 'D'), p[1]]; }) },
+      { n: 7, full: 'Aristas de arriba: su sitio', short: 'Aristas', kind: MEM('El algoritmo de las aristas del 3x3. Solo cambia lo que mide U2.'), memo: 'Memorizarlo por el ritmo: R se alterna y U\' va en medio, hasta el U2 del final, que son dos quintos.', chunks: [4, 3],
+        why: 'Las aristas ya miran arriba, pero pueden estar en otro lado. El algoritmo rota tres y deja quietas las dos de detrás.', how: ['Gira la cara de arriba y mira cuántas coinciden con el centro de su lado.', 'Pon las que coinciden detrás y haz el algoritmo.', 'Si aún no están las cinco, repite.'],
+        check: 'Las cinco aristas de arriba coinciden con los centros de los lados.', goal: 'Lleva cada arista de arriba junto al centro de su color.', algs: [['Aristas de arriba', ALG.edges, 'Rota las de delante, la derecha y la izquierda.']] },
+      { n: 8, full: 'Esquinas de arriba: su sitio', short: 'Esquinas (sitio)', kind: MEM('El algoritmo de las esquinas del 3x3 con U2 en lugar de U.'), memo: 'Memorizarlo alternando: arriba, derecha, arriba, izquierda. La segunda mitad es igual con R y L al revés.', chunks: [4, 4],
+        why: 'Primero cada esquina en su sitio, aunque esté girada, y luego se giran. En el Megaminx, R y L están más separadas y por eso arriba se gira el doble.', how: ['Una esquina está en su sitio si sus tres colores son los de las tres caras que toca.', 'Gira el Megaminx entero para que las que estén bien queden a la derecha.', 'Haz el algoritmo: rotan las otras tres.', 'Repite hasta que estén las cinco.'],
+        check: 'Cada esquina de arriba tiene los colores de las tres caras que toca, aunque esté girada.', goal: 'Lleva cada esquina de arriba a su sitio.', algs: [['Esquinas de sitio', ALG.corners, 'No toca las dos de la derecha.']] },
+      { n: 9, full: 'Esquinas de arriba: su giro', short: 'Esquinas (giro)', kind: UND('El paso 7 del 3x3, igual. Es el ciclo del paso 2 otra vez.'), memo: 'Entenderlo: el ciclo gira una esquina sobre sí misma. Se repite 2 o 4 veces hasta que el ' + D + ' mire arriba.', chunks: [4],
+        why: 'Solo queda girar las esquinas. Mientras lo haces se desordena lo de abajo, y al terminar la última todo vuelve a su sitio.', how: ['La esquina que se arregla es siempre la de arriba, delante a la derecha.', 'Repite el ciclo hasta que su ' + D + ' mire arriba.', 'Gira SOLO la cara de arriba para traer la siguiente. No gires el Megaminx entero.', 'Son cinco esquinas: con el quinto giro de arriba queda resuelto.'],
+        check: 'El Megaminx está resuelto.', goal: 'Gira cada esquina hasta que su ' + D + ' mire arriba.', algs: [['Girar la esquina', ALG.twist, 'Repítelo hasta que el ' + D + ' mire arriba; luego gira solo U.']] }
+    ];
+  };
+  return E;
+});
+
+</script>
+<script>
+/* Cubo Tutor — base de los puzles que cambian de forma: un cubo por dentro con otra forma por fuera.
+ * Las piezas son poliedros: la forma exterior cortada por las capas del cubo interior. El estado dice qué pieza hay en cada sitio y cómo está girada:
+ * una letra propia por pegatina interior (celda), así que las permutaciones son las de CuboPuzzle.
+ * Requiere CuboPuzzle. window.CuboShape / module.exports.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./puzzle.js'));
+  else root.CuboShape = factory(root.CuboPuzzle);
+})(typeof self !== 'undefined' ? self : this, function (P) {
+  'use strict';
+  var dot = P.dot, cross = P.cross;
+  // parte de un polígono 3D que cumple n·p <= d
+  function clip(poly, n, d) {
+    var o = [];
+    poly.forEach(function (a, i) {
+      var b = poly[(i + 1) % poly.length], x = dot(a, n) - d, y = dot(b, n) - d;
+      if (x <= 1e-9) o.push(a);
+      if ((x < -1e-9 && y > 1e-9) || (x > 1e-9 && y < -1e-9)) { var t = x / (x - y); o.push(a.map(function (v, j) { return v + (b[j] - v) * t; })); }
+    });
+    return o;
+  }
+  function area(p) { var s = [0, 0, 0]; for (var i = 1; i + 1 < p.length; i++) { var c = cross(p[i].map(function (v, j) { return v - p[0][j]; }), p[i + 1].map(function (v, j) { return v - p[0][j]; })); s = s.map(function (v, j) { return v + c[j] / 2; }); } return Math.sqrt(dot(s, s)); }
+  // poliedro convexo dado por planos { n, d, c }: sus caras, vistas desde fuera en sentido antihorario
+  function solid(planes) {
+    var out = [];
+    planes.forEach(function (pl, i) {
+      var u = P.unit(cross(pl.n, Math.abs(pl.n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), v = cross(pl.n, u);
+      var q = [[9, 9], [-9, 9], [-9, -9], [9, -9]].map(function (k) { return pl.n.map(function (x, j) { return x * pl.d + u[j] * k[0] + v[j] * k[1]; }); });
+      planes.forEach(function (o, j) { if (j !== i && q.length) q = clip(q, o.n, o.d); });
+      if (q.length > 2 && area(q) > 1e-5) out.push({ poly: q, n: pl.n, c: pl.c || null });
+    });
+    return out;
+  }
+  function apply(m, v) { return m.map(function (r) { return dot(r, v); }); }
+
+  /* E: puzle hecho con P.make y giros x y z. shape: planos de la forma por fuera, en los ejes del cubo interior.
+   * slots: vector de cada pieza (−1, 0, 1 por eje). cut: a qué distancia del centro cortan las capas. */
+  function make(E, shape, slots, cut) {
+    var CH = E.PTS.map(function (_, k) { return String.fromCharCode(0xC0 + k); }), ID = {}; CH.forEach(function (c, k) { ID[c] = k; });
+    var ROTS = E.postures(['x', "x'", 'x2', 'y', "y'", 'y2', 'z', "z'", 'z2']).map(function (r) { // cada postura, también como matriz
+      var m = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(function (v) { r.moves.forEach(function (t) { var w = E.MOVES[t]; v = P.turn(w.axis, w.deg, v); }); return v.map(Math.round); });
+      var to = []; r.src.forEach(function (j, k) { to[j] = k; });
+      return { moves: r.moves, src: r.src, to: to, m: [0, 1, 2].map(function (i) { return m.map(function (c) { return c[i]; }); }) };
+    });
+    function vecOf(k) { return E.PTS[k].map(function (v) { return v > cut ? 1 : v < -cut ? -1 : 0; }); }
+    var SLOT = {}; slots.forEach(function (s, i) { SLOT[s.join()] = i; });
+    var STK = slots.map(function () { return []; }), OWNER = E.PTS.map(function (_, k) { var i = SLOT[vecOf(k).join()]; STK[i].push(k); return i; });
+    var PIECES = slots.map(function (s, i) {
+      var pl = shape.slice(), pts = 0, mid = [0, 0, 0];
+      s.forEach(function (q, a) { var n = [0, 0, 0], o = [0, 0, 0]; n[a] = 1; o[a] = -1; if (q > 0) pl.push({ n: o, d: -cut }); else if (q < 0) pl.push({ n: n, d: -cut }); else pl.push({ n: n, d: cut }, { n: o, d: cut }); });
+      var f = solid(pl); f.forEach(function (x) { x.poly.forEach(function (p) { pts++; mid = mid.map(function (v, j) { return v + p[j]; }); }); });
+      return { id: i, slot: s, kind: s.filter(Boolean).length, faces: f, mid: mid.map(function (v) { return v / pts; }), colors: f.filter(function (x) { return x.c; }).sort(function (a, b) { return area(b.poly) - area(a.poly); }).map(function (x) { return x.c; }) };
+    });
+    var solved = {}; ROTS.forEach(function (r) { solved[r.src.map(function (j) { return CH[j]; }).join('')] = 1; });
+    E.SHAPE = true; E.ROT24 = ROTS; E.PIECES = PIECES; E.STK = STK; E.OWNER = OWNER; E.SLOTS = slots; E.CUT = cut;
+    E.solvedState = function () { return CH.slice(); };
+    E.isSolved = function (st) { return !!solved[st.join('')]; };
+    E.count = function () { return []; };
+    E.known = function (st) { return st.length === CH.length && st.every(function (c) { return ID[c] !== undefined; }); };
+    // qué pieza hay en cada sitio y con qué giro (índice de ROT24): lo que necesita el dibujo
+    E.layout = function (st) {
+      return STK.map(function (ks, slot) {
+        var id = OWNER[ID[st[ks[0]]]], home = STK[id];
+        for (var r = 0; r < 24; r++) if (home.every(function (h) { return st[ROTS[r].to[h]] === CH[h]; })) return { id: id, rot: r, slot: slot };
+        return null;
+      });
+    };
+    // pone la pieza id en el sitio slot con el giro n (0, 1, 2…) y manda a su sitio la que había
+    // en orden horario mirando el sitio de frente, para que «Girar la pieza» avance siempre lo mismo
+    E.rotsFor = function (id, slot) {
+      var rs = range24().filter(function (r) { return STK[id].every(function (h) { return OWNER[ROTS[r].to[h]] === slot; }); }), a = slots[slot], A = ROTS[rs[0]].m;
+      function angle(r) { // de A a r, alrededor del eje que sale del sitio
+        var M = ROTS[r].m, R = M.map(function (row) { return A.map(function (q) { return row[0] * q[0] + row[1] * q[1] + row[2] * q[2]; }); });
+        var sin = (R[2][1] - R[1][2]) * a[0] + (R[0][2] - R[2][0]) * a[1] + (R[1][0] - R[0][1]) * a[2], t = Math.atan2(sin / Math.hypot(a[0], a[1], a[2]), R[0][0] + R[1][1] + R[2][2] - 1);
+        return t > 1e-6 ? 2 * Math.PI - t : Math.abs(t);
+      }
+      return rs.sort(function (x, y) { return angle(x) - angle(y); });
+    };
+    function range24() { var a = []; for (var i = 0; i < 24; i++) a.push(i); return a; }
+    function write(st, id, rot) { STK[id].forEach(function (h) { st[ROTS[rot].to[h]] = CH[h]; }); }
+    E.put = function (st, slot, id, rot) {
+      var out = st.slice(), lay = E.layout(st), cur = lay[slot], from = lay.filter(function (l) { return l.id === id; })[0];
+      if (cur.id !== id) write(out, cur.id, E.rotsFor(cur.id, from.slot)[0]);
+      write(out, id, rot === undefined ? E.rotsFor(id, slot)[0] : rot); return out;
+    };
+    E.spin = function (st, slot) { var l = E.layout(st)[slot], rs = E.rotsFor(l.id, slot); return E.put(st, slot, l.id, rs[(rs.indexOf(l.rot) + 1) % rs.length]); };
+    E.pieceAt = function (st, slot) { return OWNER[ID[st[STK[slot][0]]]]; };
+    E.homeSticker = function (c) { return ID[c]; };
+    E.letterOf = function (k) { return CH[k]; };
+    return E;
+  }
+  function where(s) { // sitio en palabras, a partir de su vector
+    var y = s[1] > 0 ? 'arriba' : s[1] < 0 ? 'abajo' : 'en la capa del medio', z = s[2] > 0 ? 'delante' : s[2] < 0 ? 'detrás' : '', x = s[0] > 0 ? 'a la derecha' : s[0] < 0 ? 'a la izquierda' : '';
+    return y + (z || x ? ', ' : '') + [z, x].filter(Boolean).join(' ');
+  }
+  return { make: make, solid: solid, apply: apply, where: where };
+});
+
+</script>
+<script>
+/* Cubo Tutor — Axis Cube: un 3x3 cortado en diagonal, que cambia de forma al mezclarlo.
+ * Por dentro es un 3x3, así que se resuelve con sus 7 pasos (los movimientos salen de CuboSolver); lo que cambia es cómo se reconoce cada pieza,
+ * y al final hay un paso más: los centros, que aquí también tienen que quedar bien girados.
+ * Requiere CuboPuzzle, CuboShape y CuboSolver. window.CuboAxis / module.exports.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./puzzle.js'), require('./shape.js'), require('./solver.js'));
+  else root.CuboAxis = factory(root.CuboPuzzle, root.CuboShape, root.CuboSolver);
+})(typeof self !== 'undefined' ? self : this, function (P, SH, CS) {
+  'use strict';
+  // celdas por cara del cubo interior: las 8 de fuera y el centro partido en 4 triángulos, para saber cómo está girado
+  var h = 1 / 3, a = h, b = 2 * h, OUT = [0, 1, 2, 3, 5, 6, 7, 8], AX = { U: [0, 1, 0], R: [1, 0, 0], F: [0, 0, 1], D: [0, -1, 0], L: [-1, 0, 0], B: [0, 0, -1] };
+  var cells = OUT.map(function (k) { var x = (k % 3) * h, y = ((k / 3) | 0) * h; return [[x, y], [x + h, y], [x + h, y + h], [x, y + h]]; }).concat([[[a, a], [b, a]], [[b, a], [b, b]], [[b, b], [a, b]], [[a, b], [a, a]]].map(function (e) { return e.concat([[0.5, 0.5]]); }));
+  var mv = Object.assign({}, P.WHOLE); Object.keys(AX).forEach(function (f) { mv[f] = { axis: AX[f], deg: 90, min: 0.34 }; });
+  // la forma: un cubo girado 60º alrededor de la diagonal de la esquina blanco-rojo-verde
+  function pl(n, c) { return { n: n.map(function (v) { return v / 3; }), d: 1, c: c }; }
+  var SHAPE = [pl([2, -1, 2], 'R'), pl([-2, 1, -2], 'L'), pl([2, 2, -1], 'U'), pl([-2, -2, 1], 'D'), pl([-1, 2, 2], 'F'), pl([1, -2, -2], 'B')];
+  var SLOTS = []; [1, 0, -1].forEach(function (y) { [1, 0, -1].forEach(function (z) { [-1, 0, 1].forEach(function (x) { if (x || y || z) SLOTS.push([x, y, z]); }); }); });
+  var E = SH.make(P.make({ faces: 'URFDLB', cells: cells, sides: 4, mid: [0.5, 0.5], frames: P.CUBE_FRAMES, moves: mv }), SHAPE, SLOTS, h);
+  E.POLY = true; E.NAMES = Object.assign({}, CS.NAMES_DEFAULT);
+  E.scramble = function (n, rnd) { var alg = E.scrambleWith(['U', 'R', 'F', 'D', 'L', 'B'], n, rnd).alg; return { state: E.applyAlg(E.solvedState(), alg), alg: alg }; };
+
+  /* ---------------------------------------------------------- estado ↔ 3x3 */
+  function faceOf(k) { return E.FACES[(k / 12) | 0]; }
+  function to3(st) { var o = []; for (var f = 0; f < 6; f++) { OUT.forEach(function (k, j) { o[f * 9 + k] = faceOf(E.homeSticker(st[f * 12 + j])); }); o[f * 9 + 4] = faceOf(E.homeSticker(st[f * 12 + 8])); } return o; }
+  // giro de cada centro en cuartos horarios, por la cara en la que está
+  function twists(st) { var H = E.home(st), o = {}; E.FACES.split('').forEach(function (f, i) { o[f] = (4 - (E.homeSticker(H[i * 12 + 8]) % 12 - 8)) % 4; }); return o; }
+  E.home = function (st) { for (var i = 0; i < 24; i++) { var s = E.ROT24[i].src; if (faceOf(E.homeSticker(st[s[8]])) === 'U' && faceOf(E.homeSticker(st[s[32]])) === 'F') return E.applySrc(st, s); } return st.slice(); };
+  E.start = E.home;
+  E.validate = function (st) {
+    if (!E.known(st)) return { ok: false, errors: [{ code: 'shape' }] };
+    var H = E.home(st), v = CS.validate(to3(H)), e = v.errors.slice(), t = twists(H), sum = 0; Object.keys(t).forEach(function (f) { sum += t[f]; });
+    if (!e.length) { // los cuartos de vuelta de los centros van a la par con el orden de las esquinas
+      var ids = E.CORN.map(function (s) { return E.CORN.indexOf(E.pieceAt(H, s)); }), odd = 0; ids.forEach(function (x, i) { ids.slice(i + 1).forEach(function (y) { if (x > y) odd++; }); });
+      if ((sum + odd) % 2) e.push({ code: 'centerTwist' });
+    }
+    return { ok: !e.length, errors: e };
+  };
+  E.CORN = SLOTS.map(function (s, i) { return E.PIECES[i].kind === 3 ? i : -1; }).filter(function (i) { return i >= 0; });
+  E.autoFixRotations = function () { return []; };
+
+  /* ------------------------------------------------------- nombre de las piezas */
+  // colores por fuera; las de un solo color se distinguen por la forma
+  var FEM = { blanco: 'blanca', amarillo: 'amarilla', rojo: 'roja', morado: 'morada' };
+  function pname(nm, id) {
+    var p = E.PIECES[id], c = p.colors.map(nm);
+    if (p.kind === 1) return 'centro ' + c.join('-');
+    if (p.kind === 2) return c.length === 1 ? 'arista grande ' + (FEM[c[0]] || c[0]) : 'arista ' + c.join('-');
+    return c.length === 1 ? 'esquina ' + (FEM[c[0]] || c[0]) + ' (triángulo)' : 'esquina ' + c.join('-');
+  }
+  E.pieceName = pname;
+  var BYKEY = {}; E.PIECES.forEach(function (p, i) { BYKEY[p.slot.map(function (v, k) { return v ? 'RUF LDB'[k + (v < 0 ? 4 : 0)] : ''; }).join('').split('').sort().join('')] = i; });
+  function pieceBy(letters) { return BYKEY[letters.slice().sort().join('')]; }
+  function slotOf(st, id) { return E.layout(st).filter(function (l) { return l.id === id; })[0].slot; }
+
+  /* ---------------------------------------------------------------- lecciones */
+  var ALG = Object.assign({}, CS.ALG, { half: "R L U2 R' L' U R L U2 R' L' U", pair: "F B' L R' U D' F' U' D L' R F' B U" });
+  var FIT = 'Está bien si comparte un color con cada centro que toca. Ojo: si un centro está girado, habrá un escalón con él. No importa, los centros se arreglan al final.';
+  function halves(m, sizes) { var o = [], i = 0; sizes.forEach(function (n) { o.push(m.slice(i, i + n)); i += n; }); return o; }
+  var FIT2 = 'Está bien cuando queda lisa con las piezas de al lado, sin escalón. Con los centros no compares: pueden estar girados y se arreglan al final.';
+  // las lecciones del 3x3, con los mismos giros y las palabras del Axis
+  function lessons3(S) {
+    var r = CS.solve(to3(S.state), { levels: { 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false } }), cnt = {}, tot = {};
+    if (!r.ok) throw new Error('3x3: ' + (r.errors[0].message || r.errors[0].code));
+    r.lessons.forEach(function (l) { tot[l.stage] = (tot[l.stage] || 0) + 1; });
+    r.lessons.forEach(function (l) {
+      cnt[l.stage] = (cnt[l.stage] || 0) + 1;
+      var st = S.state, id = l.focus.length === 1 ? pieceBy(l.focus[0]) : null, at = id === null || id === undefined ? null : slotOf(st, id), nmP = id === null || id === undefined ? '' : pname(function (c) { return S.nm(c); }, id);
+      var hl = at === null ? [] : E.STK[at].slice(), title = l.title, text = '', learn = S.isLearn(l.stage), n = cnt[l.stage], whole = l.moves.length > 0 && l.moves.every(function (m) { return /^[xyz]/.test(m); });
+      var top = function (f) { return E.SLOTS.map(function (s, i) { return s[1] === 1 && E.PIECES[i].kind === f ? i : -1; }).filter(function (i) { return i >= 0; }); };
+      if (l.stage === 1 && !l.moves.length) { title = 'Aristas que ya están bien'; var ids = l.focus.map(pieceBy); text = 'Ya tienes en su sitio ' + P.joinEs(ids.map(function (i) { return 'la ' + pname(function (c) { return S.nm(c); }, i); })) + '. Las respetaremos.'; ids.forEach(function (i) { hl = hl.concat(E.STK[slotOf(st, i)]); }); }
+      else if (l.stage === 1) { title = cap(nmP); text = 'La ' + nmP + ' está ' + SH.where(E.SLOTS[at]) + '. Su sitio es ' + SH.where(E.PIECES[id].slot) + '. ' + FIT; }
+      else if (l.stage === 2) { title = cap(nmP); text = 'La ' + nmP + ' está ' + SH.where(E.SLOTS[at]) + '. Se pone justo debajo de su hueco y se sube repitiendo R\' D\' R D. ' + FIT2; }
+      else if (l.stage === 3 && !whole) { title = cap(nmP); text = 'La ' + nmP + ' está ' + SH.where(E.SLOTS[at]) + '. Va en la capa del medio: se coloca abajo y se mete hacia un lado con el algoritmo del 3x3. ' + FIT2; }
+      else if (l.stage === 3) { text = 'Las dos primeras capas están hechas: ya solo pueden sobresalir los centros. Voltéalo para trabajar en la última capa. Arriba queda el centro ' + S.nm('D') + '-' + S.nm('B') + '.'; title = 'Voltea el cubo'; }
+      else if (l.stage === 4) {
+        var good = goodTop(st), k = good.length, sh = k === 0 ? 'punto' : k === 2 && E.SLOTS[good[0]][0] === -E.SLOTS[good[1]][0] && E.SLOTS[good[0]][2] === -E.SLOTS[good[1]][2] ? 'raya' : 'L';
+        title = 'Cruz de arriba: ' + sh; hl = flat(good);
+        text = (k ? 'Hay dos aristas de arriba bien orientadas, las que están resaltadas: forman una ' + sh + '. ' : 'Ninguna arista de arriba está bien orientada: es el punto. ') + 'En el Axis no se ve una cruz de un color, porque las piezas son distintas: fíjate en si la arista enseña hacia arriba ' + S.nm('D') + ' o ' + S.nm('B') + ', los dos colores del centro. ' + (k ? 'Coloca la ' + (sh === 'L' ? 'L detrás a la izquierda' : 'raya en horizontal') + ' y haz el algoritmo.' : 'Haz el algoritmo desde cualquier lado.');
+      } else if (l.stage === 5) { hl = flat(top(2)); var only = l.moves.length === 1; title = only ? 'Alinea la capa de arriba' : 'Aristas de arriba en su sitio'; text = only ? 'Las cuatro aristas ya van en orden: gira la capa de arriba hasta que cada una comparta color con el centro que tiene debajo.' : (n > 1 ? 'Todavía no están las cuatro. ' : 'Las aristas de arriba tienen que quedar junto a los centros de sus colores. ') + 'Coloca la capa de arriba como en el 3D y haz el algoritmo.'; }
+      else if (l.stage === 6) { hl = flat(top(3).filter(function (s) { return inPlace(st, s); })); title = 'Esquinas de arriba en su sitio'; text = (hl.length ? 'La esquina resaltada ya está en su sitio, aunque esté girada. Ponla delante a la derecha y haz el algoritmo: rotan las otras tres.' : 'Ninguna esquina está en su sitio. Haz el algoritmo una vez desde cualquier lado y vuelve a mirar.') + ' Para saber cuál es el sitio de cada una, mira los colores de los tres centros que toca.'; }
+      else if (l.stage === 7) { var last = /ajuste/.test(l.title); hl = last ? [] : E.STK[E.SLOTS.findIndex(function (s) { return s.join() === '1,1,1'; })]; title = last ? 'Último ajuste' : 'Esquina ' + n + ' de 4' + (l.moves.length === 1 ? ' (ya orientada)' : ''); text = last ? 'Solo falta alinear las capas.' : l.moves.length === 1 ? 'Esta ya encaja: pasa a la siguiente girando solo la capa de arriba.' : (n === 1 ? 'La esquina que se arregla es siempre la de arriba, delante a la derecha. ' : 'Sigue con la siguiente. ') + 'Repite R\' D\' R D hasta que su cara de arriba quede lisa con las dos aristas de al lado. Después gira solo la capa de arriba. IMPORTANTE: no gires el cubo entero.'; }
+      var gs = [];
+      l.groups.forEach(function (g) {
+        var m = g.moves, s = m.join(' '), label = g.label, why = '';
+        if (/^[xyz]/.test(m[0]) && m.length === 1) { gs.push({ label: m[0] === 'x2' ? 'Voltea el cubo entero' : l.stage === 6 ? 'Gira el cubo: la esquina buena, delante a la derecha' : label.replace(/ y .*/, ''), alg: m, why: 'Cambia cómo lo sujetas, no la mezcla.' }); return; }
+        if (m.length === 1 && /^[UD]/.test(m[0]) && l.stage > 1) { gs.push({ label: l.stage === 3 ? 'Gira la capa de abajo: la arista, debajo del centro que lleva su color' : label, alg: m, why: l.stage === 3 ? 'Compara la arista con los centros de los lados: tiene que compartir color con el que le toca.' : '' }); return; }
+        if (l.stage === 1) { gs.push({ label: 'Lleva la arista a su sitio', alg: m, why: 'Si otra arista sale un momento, es normal: los últimos giros la devuelven.' }); return; }
+        if ((l.stage === 2 || l.stage === 7) && m.length % 4 === 0) {
+          var c = m.length / 4, out = /Sácala/.test(label);
+          if (out) { gs.push({ label: 'Sácala de arriba (' + ALG.cornerIn + ')', alg: m, why: 'Está arriba, pero mal puesta. Se baja para poder colocarla debajo de su hueco.' }); return; }
+          if (!learn) { gs.push({ label: 'Repite R\' D\' R D ' + c + (c === 1 ? ' vez' : ' veces'), alg: m, why: 'No te pares a mitad.' }); return; }
+          for (var q = 0; q < c; q++) gs.push({ label: 'Ciclo ' + (q + 1) + ' de ' + c + ": R' D' R D", alg: m.slice(0, 4), why: q === c - 1 ? 'Al acabar, la esquina queda lisa con las aristas de al lado.' : (q ? '' : (l.stage === 2 ? 'La esquina sube, vuelve a bajar y gira un poco cada vez. ' : 'La esquina gira sobre sí misma. La forma de abajo se descoloca un momento: es normal. ')) + 'Todavía sobresale: haz otro ciclo.' }); return;
+        }
+        var parts = !learn ? [m] : m.length === 8 ? halves(m, [4, 4]) : m.length === 6 ? halves(m, [1, 4, 1]) : [m], NM = { 3: 'Algoritmo de la capa del medio', 4: 'Algoritmo de la cruz', 5: 'Algoritmo de las aristas', 6: 'Algoritmo de las esquinas' }[l.stage] || label;
+        if (/Sácala/.test(label)) { gs.push({ label: 'Sácala de la capa del medio', alg: m, why: 'Está en el medio, pero mal puesta. El mismo algoritmo la saca porque mete otra en su lugar.' }); return; }
+        parts.forEach(function (x, i) { gs.push({ label: NM + (parts.length > 1 ? ', parte ' + (i + 1) + ' de ' + parts.length : '') + ' (' + x.join(' ') + ')', alg: x, why: i ? '' : 'Es el mismo del 3x3, giro a giro. A mitad la forma se ve muy rara: no pares.' }); });
+      });
+      S.add(l.stage, title, text, gs, hl);
+    });
+  }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function flat(slots) { return [].concat.apply([], slots.map(function (s) { return E.STK[s]; })); }
+  // aristas de arriba bien orientadas (con el cubo ya volteado): enseñan hacia arriba la cara que les toca
+  function goodTop(st) { var t = to3(st), y = t[4]; return [[1, [0, 1, -1]], [3, [-1, 1, 0]], [5, [1, 1, 0]], [7, [0, 1, 1]]].filter(function (e) { return t[e[0]] === y; }).map(function (e) { return E.SLOTS.findIndex(function (s) { return s.join() === e[1].join(); }); }); }
+  function inPlace(st, slot) { // los centros que toca son los de su casa
+    var s = E.SLOTS[slot], id = E.pieceAt(st, slot), c = s.map(function (v, k) { var q = [0, 0, 0]; q[k] = v; return E.PIECES[E.pieceAt(st, E.SLOTS.findIndex(function (z) { return z.join() === q.join(); }))].slot; });
+    return E.PIECES[id].slot.join() === [0, 1, 2].map(function (k) { return c[0][k] + c[1][k] + c[2][k]; }).join();
+  }
+
+  /* --------------------------------------------------- paso 8: girar los centros */
+  // half gira el centro de arriba media vuelta; pair gira el de arriba un cuarto a la derecha y el de delante un cuarto a la izquierda.
+  var FL = 'URFDLB', PLAN = null;
+  function plans() { // mejor camino desde cualquier combinación hasta todo a cero, en giros
+    if (PLAN) return PLAN;
+    var ops = [], dist = {}, B = [['000000']], b, i;
+    FL.split('').forEach(function (u) { ops.push({ up: u, t: 'half', cost: 12 }); FL.split('').forEach(function (f) { if (f !== u && Math.abs(FL.indexOf(f) - FL.indexOf(u)) !== 3) ops.push({ up: u, fr: f, t: 'pair', cost: 14 }); }); });
+    PLAN = {}; dist['000000'] = 0;
+    for (b = 0; b < B.length; b++) for (i = 0; B[b] && i < B[b].length; i++) {
+      var k = B[b][i]; if (dist[k] < b) continue;
+      ops.forEach(function (o) { // estado anterior: el que con esta operación llega a k
+        var v = k.split('').map(Number), u = FL.indexOf(o.up); if (o.t === 'half') v[u] = (v[u] + 2) % 4; else { v[u] = (v[u] + 3) % 4; v[FL.indexOf(o.fr)] = (v[FL.indexOf(o.fr)] + 1) % 4; }
+        var q = v.join(''), d = b + o.cost; if (dist[q] === undefined || d < dist[q]) { dist[q] = d; PLAN[q] = o; (B[d] = B[d] || []).push(q); }
+      });
+    }
+    return PLAN;
+  }
+  function stage8(S) {
+    var first = true;
+    for (var g = 0; g < 8 && !E.isSolved(S.state); g++) {
+      var H = E.home(S.state), t = twists(H), o = plans()[FL.split('').map(function (f) { return t[f]; }).join('')], rot = null; if (!o) throw new Error('centros');
+      E.ROT24.forEach(function (r) { var s = E.applySrc(S.state, r.src); if (faceOf(E.homeSticker(s[8])) === o.up && (o.t === 'half' || faceOf(E.homeSticker(s[32])) === o.fr) && (!rot || r.moves.length < rot.length)) rot = r.moves; });
+      var cn = function (f) { return pname(function (c) { return S.nm(c); }, E.PIECES.findIndex(function (p) { return p.kind === 1 && p.slot.join() === AX[f].join(); })); };
+      var st = E.applyAlg(S.state, rot), U = E.STK[E.SLOTS.findIndex(function (s) { return s.join() === '0,1,0'; })], F = E.STK[E.SLOTS.findIndex(function (s) { return s.join() === '0,0,1'; })], hl = E.track(o.t === 'half' ? U : U.concat(F), E.invertAlg(rot)), m = E.parseAlg(ALG[o.t]), learn = S.isLearn('a8');
+      var gs = [{ label: 'Sujeta el cubo: el ' + cn(o.up) + ', arriba' + (o.t === 'pair' ? ', y el ' + cn(o.fr) + ', delante' : ''), alg: rot, why: 'Solo cambias cómo lo sujetas.' }];
+      if (o.t === 'half') gs = gs.concat(learn ? [0, 1].map(function (i) { return { label: (i ? 'Repite lo mismo' : 'Primera vuelta') + " (R L U2 R' L' U)", alg: m.slice(i * 6, i * 6 + 6), why: i ? 'Con la segunda vuelta todo vuelve a su sitio, y el centro queda girado media vuelta.' : 'Derecha e izquierda abren, arriba da media vuelta, cierran y un giro de arriba. A mitad parece mezclado: sigue.' }; }) : [{ label: 'Media vuelta al centro de arriba', alg: m }]);
+      else gs = gs.concat(learn ? halves(m, [6, 1, 6, 1]).map(function (x, i) { return { label: ['Coloca (', 'Gira (', 'Descoloca (', 'Cierra ('][i] + x.join(' ') + ')', alg: x, why: ['Tres parejas de caras opuestas. Cada pareja mueve en realidad la capa del medio, y así un centro cambia de sitio.', 'Este giro es el que gira el centro.', 'Las mismas tres parejas, al revés y en orden contrario.', 'El último giro lo compensa todo: solo quedan girados dos centros.'][i] }; }) : [{ label: 'Gira dos centros', alg: m }]);
+      S.add(8, o.t === 'half' ? 'Media vuelta a un centro' : 'Un cuarto de vuelta a dos centros', (first ? 'Todas las piezas están en su sitio, pero hay centros girados y sobresalen. En un 3x3 normal también pasa y no se nota, porque son de un solo color. ' : 'Quedan más centros por girar. ') + (o.t === 'half' ? 'El ' + cn(o.up) + ' necesita media vuelta. Ponlo arriba.' : 'El ' + cn(o.up) + ' va arriba: girará un cuarto a la derecha. El ' + cn(o.fr) + ' va delante: girará un cuarto a la izquierda.'), gs, hl);
+      first = false; if (st.length !== 72) throw new Error('estado');
+    }
+  }
+  E.solve = function (state, opts) { return P.run(E, state, opts, [function (S) { if (!CS.isSolved(to3(S.state))) lessons3(S); }, stage8]); };
+
+  /* --------------------------------------------------------------- el curso */
+  E.ALG = ALG; E.LAST = 8; E.LEVEL = { 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 'a8' }; // comparte «Ya lo domino» con el 3x3
+  E.NOTATION = ['R', "R'", 'L', "L'", 'U', "U'", 'D', "D'", 'F', "F'", 'B', "B'", 'R2', 'x2', 'y'];
+  E.noteText = 'Son las letras del 3x3. Cada una es una capa: la que tiene ese centro en medio, aunque por fuera se vea inclinada. Sin nada: un cuarto de vuelta en sentido horario, mirando ese centro de frente. Con apóstrofo (R\'): al revés. Con 2 (R2): media vuelta.';
+  E.VIEW = { rx: -26, ry: -38, scale: 0.47, dy: 0 };
+  E.hold = function (nm) { return 'Sujeta el cubo con la esquina ' + nm('U') + '-' + nm('F') + '-' + nm('R') + ' hacia ti y busca los dos centros: el ' + nm('U') + '-' + nm('F') + ' va arriba y el ' + nm('R') + '-' + nm('F') + ' delante. Los centros son las piezas que no se mueven al girar una capa.'; };
+  E.course = function (nm) {
+    var U = nm('U') + '-' + nm('F'), D = nm('D') + '-' + nm('B'), UND = function (l) { return { tag: 'Entender', cls: 'und', line: l }; }, MEM = function (l) { return { tag: 'Memorizar', cls: 'mem', line: l }; };
+    var pid = function (k, n) { return E.PIECES.filter(function (p) { return p.kind === k && p.colors.length === n; }).map(function (p) { return p.id; }); };
+    return [
+      { n: 1, full: 'Cruz del centro ' + U, short: 'Cruz', kind: { tag: 'Intuitivo', cls: 'int', line: 'Es la cruz del 3x3. Lo nuevo es reconocer las piezas.' }, memo: 'Primero aprende a distinguir centros, aristas y esquinas. Lo demás ya te lo sabes.',
+        why: 'El Axis es un 3x3 por dentro, con los cortes en diagonal. Tiene los mismos 6 centros, 12 aristas y 8 esquinas, y se mueven igual. Solo cambia la forma: en lugar de fijarte solo en los colores, buscas piezas que quedan lisas unas con otras.',
+        how: ['Gira una capa: la pieza del medio, que solo da vueltas, es el centro. Cada centro lleva dos colores.', 'Las aristas son las que están entre dos centros. Hay seis de dos colores y seis grandes de un solo color.', 'Las esquinas son las otras: dos de tres colores y seis triángulos de un solo color.', 'Pon el centro ' + U + ' arriba y coloca a su alrededor las cuatro aristas que le tocan.'],
+        check: 'Las cuatro aristas de arriba comparten un color con el centro de arriba y otro con el del lado. Si un centro está girado, habrá un escalón: se arregla en el último paso.', goal: 'Coloca las cuatro aristas alrededor del centro ' + U + '.', algs: [], pieces: [[pid(1, 2)[0], 'Centro'], [pid(2, 1)[0], 'Arista de un color'], [pid(2, 2)[0], 'Arista de dos colores'], [pid(3, 1)[0], 'Esquina de un color'], [pid(3, 3)[0], 'Esquina de tres colores']] },
+      { n: 2, full: 'Esquinas de la primera capa', short: 'Esquinas', kind: UND('El paso 2 del 3x3, con los mismos giros.'), memo: 'Entenderlo: el ciclo R\' D\' R D sube la esquina a su hueco y la va girando.', chunks: [4],
+        why: 'Las esquinas se suben igual que en el 3x3. Como cada una tiene una forma distinta, solo encaja bien en su hueco y en una posición.', how: ['Busca una esquina que vaya arriba y ponla justo debajo de su hueco.', 'Repite R\' D\' R D hasta que quede lisa con lo que tiene al lado (1, 3 o 5 veces).', 'Si está arriba pero sobresale, sácala con un ciclo y vuelve a subirla.'],
+        check: 'La capa de arriba tiene la forma del cubo resuelto. Solo puede sobresalir su centro.', goal: 'Completa la primera capa.', algs: [['Subir la esquina', ALG.cornerIn, 'Repítelo hasta que encaje.']] },
+      { n: 3, full: 'Capa del medio', short: 'Medio', kind: UND('El paso 3 del 3x3, con sus dos versiones.'), memo: 'Entenderlo: una mitad abre el hueco y la otra mete la arista.', chunks: [4, 4],
+        why: 'Faltan las cuatro aristas del medio. Se reconocen porque sus colores están en los dos centros entre los que van.', how: ['Busca abajo una arista que vaya en el medio.', 'Gira la capa de abajo hasta ponerla debajo de uno de sus dos centros.', 'Métela a la derecha o a la izquierda con el algoritmo.', 'Si dudas de cuál es, mira la pieza marcada en el 3D: la forma no engaña.'],
+        check: 'Las dos primeras capas son lisas, salvo quizá los centros.', goal: 'Coloca las cuatro aristas de la capa del medio.', algs: [['A la derecha', ALG.midRight, ''], ['A la izquierda', ALG.midLeft, '']] },
+      { n: 4, full: 'Cruz de arriba', short: 'Cruz final', kind: MEM('Tu algoritmo de la cruz amarilla.'), memo: 'Memorizarlo en tres trozos: F · R U R\' U\' · F\'.', chunks: [1, 4, 1],
+        why: 'Es la cruz amarilla del 3x3, pero aquí no hay una cara de un solo color. Una arista está bien orientada si enseña hacia arriba uno de los dos colores del centro de arriba (' + D + ').', how: ['Cuenta cuántas aristas de arriba están bien orientadas: 0, 2 o 4.', 'Con dos juntas (L), ponlas detrás y a la izquierda. Con dos enfrentadas (raya), en horizontal.', 'Haz el algoritmo: punto, L, raya y cruz, como siempre.'],
+        check: 'Las cuatro aristas de arriba enseñan hacia arriba ' + nm('D') + ' o ' + nm('B') + '.', goal: 'Orienta las cuatro aristas de arriba.', algs: [['Cruz', ALG.yellowCross, 'El mismo del 3x3.']] },
+      { n: 5, full: 'Aristas de arriba: su sitio', short: 'Aristas', kind: MEM('Tu algoritmo de las aristas.'), memo: 'Memorizarlo en dos mitades de 4 giros.', chunks: [4, 4],
+        why: 'Las aristas ya miran arriba, y ahora van junto a los centros de sus colores.', how: ['Gira la capa de arriba y mira cuántas aristas comparten color con el centro de su lado.', 'Haz el algoritmo y vuelve a mirar.'], check: 'Cada arista de arriba comparte color con el centro de su lado.', goal: 'Lleva cada arista de arriba a su sitio.', algs: [['Aristas', ALG.yellowEdges, 'El mismo del 3x3.']] },
+      { n: 6, full: 'Esquinas de arriba: su sitio', short: 'Esquinas (sitio)', kind: MEM('Tu algoritmo de las esquinas.'), memo: 'Memorizarlo en dos mitades. La segunda es la primera con los giros de R y de L al revés.', chunks: [4, 4],
+        why: 'Primero cada esquina en su hueco, aunque sobresalga, y luego se giran.', how: ['Mira los colores de cada esquina y los de los tres centros que toca.', 'Pon la que esté en su sitio delante a la derecha.', 'Haz el algoritmo hasta que estén las cuatro.'], check: 'Cada esquina de arriba está en su hueco, aunque sobresalga.', goal: 'Lleva cada esquina de arriba a su hueco.', algs: [['Esquinas de sitio', ALG.yellowCorners, 'El mismo del 3x3.']] },
+      { n: 7, full: 'Esquinas de arriba: su giro', short: 'Esquinas (giro)', kind: UND('El paso 7 del 3x3, igual.'), memo: 'Entenderlo: R\' D\' R D gira la esquina sobre sí misma. Se repite hasta que quede lisa.', chunks: [4],
+        why: 'El ciclo gira una esquina y descoloca lo de abajo un momento. Al acabar la última, todo vuelve.', how: ['Trabaja siempre en la esquina de arriba, delante a la derecha.', 'Repite el ciclo hasta que quede lisa con las dos aristas de al lado.', 'Gira SOLO la capa de arriba para traer la siguiente.'], check: 'El cubo tiene su forma. Si algún centro sobresale, queda un paso.', goal: 'Gira cada esquina hasta que encaje.', algs: [['Orientar esquina', ALG.yellowTwist, 'Repítelo y luego gira solo U.']] },
+      { n: 8, full: 'Centros', short: 'Centros', kind: MEM('Lo único que no está en el 3x3. A veces no hace falta.'), memo: 'Dos algoritmos con ritmo: uno es lo mismo dos veces y el otro es ir y volver.', chunks: [6, 6],
+        why: 'En un 3x3 los centros también acaban girados, pero son lisos y de un color y no se nota. En el Axis cada centro lleva dos colores y una forma, así que hay que dejarlo derecho.', how: ['Mira qué centros sobresalen.', 'Si uno está al revés del todo, ponlo arriba y haz el de media vuelta.', 'Si hay dos que necesitan un cuarto, uno a cada lado, pon arriba el que gira a la derecha y delante el que gira a la izquierda.'],
+        check: 'El Axis está resuelto: las seis caras son lisas y de un solo color.', goal: 'Endereza los centros que han quedado girados.', algs: [['Media vuelta a un centro', ALG.half, 'Lo mismo dos veces. No mueve nada más.', [6, 6]], ['Un cuarto a dos centros', ALG.pair, 'El de arriba gira a la derecha y el de delante a la izquierda.', [6, 1, 6, 1]]] }
+    ];
+  };
+  return E;
+});
+
+</script>
+<script>
+/* Cubo Tutor — interfaz: fotos → colores → tutor 3D. Requiere CuboSolver (3x3), CuboSolver4, CuboSolver5, CuboPuzzle, CuboSolver2, CuboPyraminx, CuboDuo, CuboSkewb, CuboMegaminx, CuboShape y CuboAxis. */
 (function () {
   'use strict';
   var CS = window.CuboSolver, C4 = window.CuboSolver4, C5 = window.CuboSolver5, PZ = window.CuboPuzzle;
-  var ENG = { '2x2': window.CuboSolver2, '3x3': CS, '4x4': C4, '5x5': C5, pyraminx: window.CuboPyraminx, skewb: window.CuboSkewb };
+  var ENG = { '2x2': window.CuboSolver2, '3x3': CS, '4x4': C4, '5x5': C5, pyraminx: window.CuboPyraminx, skewb: window.CuboSkewb, megaminx: window.CuboMegaminx, axis: window.CuboAxis, duo: window.CuboDuo };
   var FACES = CS.FACES; // 'URFDLB'
   var app = document.getElementById('app');
 
@@ -3258,11 +4115,13 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     fn();
     if (k && document.activeElement !== a) { var n = document.querySelector('[data-fk="' + k + '"]'); if (n && !n.disabled) n.focus({ preventScroll: true }); }
   }
+  function faceEs(l) { return (eng().FACE_ES || FACE_NAMES)[l]; }
   function sortedKey(a) { return a.slice().sort().join(''); }
 
   /* --------------------------------------------------------------- colores */
-  var STD = { blanco: '#f5f5f0', amarillo: '#f7cf1e', rojo: '#d62a1f', naranja: '#f58220', verde: '#1da252', azul: '#1f5fd1' };
-  var FACE_ES = { U: 'arriba', R: 'derecha', F: 'delante', D: 'abajo', L: 'izquierda', B: 'detrás' };
+  var STD = { blanco: '#f5f5f0', amarillo: '#f7cf1e', rojo: '#d62a1f', naranja: '#f58220', verde: '#1da252', azul: '#1f5fd1',
+    gris: '#8b949b', rosa: '#f48fb8', morado: '#7b34b5', celeste: '#6ac6f0', lima: '#93d840', crema: '#f2dfa0' }; // los seis últimos, solo en el Megaminx
+  var FACE_NAMES = { U: 'arriba', R: 'derecha', F: 'delante', D: 'abajo', L: 'izquierda', B: 'detrás' };
 
   var A = {
     screen: 'home',
@@ -3288,19 +4147,21 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
   function eng() { return ENG[A.puzzle]; }
   function small() { return !!eng().course; } // 2x2, Pyraminx y Skewb: traen su propio curso
   function isPoly() { return !!eng().POLY; } // sus pegatinas no son una cuadrícula
-  function isPyr() { return A.puzzle === 'pyraminx'; }
+  function isPyr() { return A.puzzle === 'pyraminx' || A.puzzle === 'duo'; } // pirámides que no cambian de forma
+  function isMega() { return A.puzzle === 'megaminx'; }
+  function isShape() { return !!eng().SHAPE; } // cambia de forma: se copia pieza a pieza, sin fotos
   function freeCenters() { return is4() || A.puzzle === '2x2' || A.puzzle === 'skewb'; } // cubos sin centro que diga qué cara es
   function size() { return isPoly() ? 1 : +A.puzzle[0]; }
   function faces() { return eng().FACES; }
   function per() { return isPoly() ? eng().NF : size() * size(); }
   function defNames() { return Object.assign({}, eng().NAMES || CS.NAMES_DEFAULT); }
-  function thing() { return isPyr() ? 'Pyraminx' : A.puzzle === 'skewb' ? 'Skewb' : 'cubo'; }
+  function thing() { return A.puzzle === 'duo' ? 'Pyraminx Duo' : isPyr() ? 'Pyraminx' : isMega() ? 'Megaminx' : A.puzzle === 'axis' ? 'Axis Cube' : A.puzzle === 'skewb' ? 'Skewb' : 'cubo'; }
   function lastStep() { return small() ? eng().LAST : is4() ? C4.LAST : is5() ? 12 : 7; }
   // nivel de cada paso («Ya lo domino»): los del 3x3 se comparten entre cubos; el Pyraminx y el Skewb tienen los suyos
   function levelKey(n) { return small() ? eng().LEVEL[n] || 0 : base3(n); }
   // sin centros fijos, la postura se indica con una esquina
   function holdText() {
-    return isPyr() ? 'Sujeta el Pyraminx con la punta que no tiene ' + nm('D') + ' arriba y la que no tiene ' + nm('F') + ' detrás. El ' + nm('D') + ' queda en la base.'
+    return eng().hold ? eng().hold(nm) : isPyr() ? 'Sujeta el ' + thing() + ' con la punta que no tiene ' + nm('D') + ' arriba y la que no tiene ' + nm('F') + ' detrás. El ' + nm('D') + ' queda en la base.'
       : freeCenters() ? 'Sujeta el cubo con la esquina ' + nm('U') + '-' + nm('F') + '-' + nm('R') + ' arriba, delante a la derecha: el ' + nm('U') + ' mirando arriba y el ' + nm('F') + ' hacia ti.'
       : 'Sujeta el cubo con el centro ' + nm('U') + ' arriba y el ' + nm('F') + ' delante.';
   }
@@ -3386,6 +4247,19 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
   var REF_RGB = [[236, 236, 228], [200, 35, 30], [25, 150, 70], [240, 200, 30], [235, 120, 25], [30, 80, 190]]; // U R F D L B
   var REF_LAB = REF_RGB.map(function (c) { return rgb2lab(c[0], c[1], c[2]); });
   var REF_BY_NAME = {}; FACES.split('').forEach(function (l, i) { REF_BY_NAME[CS.NAMES_DEFAULT[l]] = REF_LAB[i]; });
+  // Megaminx: 12 centros, uno de cada color. Se reparten los nombres mejorando por parejas hasta que ningún cambio encaja mejor;
+  // después, las 10 pegatinas de cada color se reparten por cercanía a esos centros, que ya llevan la luz de las fotos.
+  function classifyMega(samples) {
+    var L = faces(), names = defNames(), pts = samples.map(function (f) { return f.map(function (c) { return rgb2lab(c.r, c.g, c.b); }); }), i, j, better = true, asg = range(12);
+    var ref = L.split('').map(function (l) { var x = parseInt(STD[names[l]].slice(1), 16); return rgb2lab(x >> 16, x >> 8 & 255, x & 255); });
+    for (i = 0; i < 12; i++) for (j = i + 1; j < 12; j++) if (labDist(pts[i][0], pts[j][0]) < 25) return { dup: true };
+    function cost(a, b) { return labDist(pts[a][0], ref[b]); }
+    while (better) { better = false; for (i = 0; i < 12; i++) for (j = i + 1; j < 12; j++) if (cost(i, asg[j]) + cost(j, asg[i]) < cost(i, asg[i]) + cost(j, asg[j]) - 1e-6) { var t = asg[i]; asg[i] = asg[j]; asg[j] = t; better = true; } }
+    var pr = [], cnt = range(12).map(function () { return 10; }), st = [];
+    for (i = 0; i < 12; i++) { st[i * 11] = L[asg[i]]; for (j = 1; j < 11; j++) for (var c = 0; c < 12; c++) pr.push([labDist(pts[i][j], pts[c][0]), i * 11 + j, c]); }
+    pr.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (p) { if (st[p[1]] === undefined && cnt[p[2]] > 0) { st[p[1]] = L[asg[p[2]]]; cnt[p[2]]--; } });
+    return { state: st };
+  }
   function perms6() {
     var out = [];
     (function rec(cur, left) { if (!left.length) { out.push(cur); return; } left.forEach(function (v, i) { rec(cur.concat(v), left.filter(function (_, j) { return j !== i; })); }); })([], [0, 1, 2, 3, 4, 5]);
@@ -3406,6 +4280,14 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
   }
   // 6 fotos en cualquier orden y giro -> estado del cubo. Devuelve un texto de error o null.
   function finishCapture(cap) {
+    if (isMega()) {
+      var cm = classifyMega(cap.samples.slice(0, 12));
+      if (cm.dup) return 'Hay dos fotos con el centro del mismo color: parece que una cara está repetida y falta otra. Cambia una de ellas.';
+      var am = eng().arrange(cm.state); A.state = am.state; A.names = defNames(); A.nameClash = false; A.fromPhotos = true;
+      A.autoNote = am.exact ? 'He reconocido cada cara por el color de su centro y la he girado hasta que todas las piezas encajan. Aun así, compara con el tuyo antes de seguir.'
+        : 'He ordenado las caras por el color del centro, pero algún color no encaja con un Megaminx real. Mira sobre todo los colores parecidos: blanco y crema, los dos verdes y los dos azules.';
+      return null;
+    }
     if (small()) {
       var a2 = eng().arrange(classifyFree(cap.samples.slice(0, faces().length)));
       A.state = a2.state; A.names = defNames(); A.nameClash = false; A.fromPhotos = true;
@@ -3475,7 +4357,10 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     { id: '4x4', name: 'Cubo 4x4', sub: 'La Venganza de Rubik: sin centros fijos. Juntas piezas y acabas como en el 3x3.', shape: 'grid', n: 4, ready: true },
     { id: '5x5', name: 'Cubo 5x5', sub: 'El del Profesor: juntas centros y aristas y acabas como en el 3x3.', shape: 'grid', n: 5, ready: true },
     { id: 'pyraminx', name: 'Pyraminx', sub: 'Pirámide de 4 caras con puntas que giran. Cinco pasos cortos.', shape: 'tri', ready: true },
-    { id: 'skewb', name: 'Skewb', sub: 'Gira en diagonal por las esquinas. Un solo algoritmo de cuatro giros.', shape: 'skewb', ready: true }
+    { id: 'duo', name: 'Pyraminx Duo', sub: 'Pirámide de 4 triángulos por cara que no cambia de forma. Dos pasos.', shape: 'duo', ready: true },
+    { id: 'skewb', name: 'Skewb', sub: 'Gira en diagonal por las esquinas. Un solo algoritmo de cuatro giros.', shape: 'skewb', ready: true },
+    { id: 'megaminx', name: 'Megaminx', sub: 'Doce caras de cinco lados. Es largo, pero casi todo es tu método del 3x3.', shape: 'mega', ready: true },
+    { id: 'axis', name: 'Axis Cube', sub: 'Un 3x3 que cambia de forma. Tus 7 pasos y uno más para los centros.', shape: 'axis', ready: true }
   ];
   function puzzleById(id) { return PUZZLES.filter(function (p) { return p.id === id; })[0] || null; }
   function loadPuzzle() { try { var id = localStorage.getItem('cubotutor.puzzle'); return puzzleById(id) && puzzleById(id).ready ? id : '3x3'; } catch (e) { return '3x3'; } }
@@ -3497,6 +4382,15 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
       poly('30,4 38.7,19 21.3,19', c[0]);
       poly('21.3,19 30,34 12.7,34', c[1]); poly('21.3,19 38.7,19 30,34', c[0]); poly('38.7,19 47.3,34 30,34', c[2]);
       poly('12.7,34 21.3,49 4,49', c[3]); poly('12.7,34 30,34 21.3,49', c[1]); poly('30,34 38.7,49 21.3,49', c[0]); poly('30,34 47.3,34 38.7,49', c[2]); poly('47.3,34 56,49 38.7,49', c[3]);
+    } else if (p.shape === 'duo') {
+      poly('30,5 43,28 17,28', '#1da252'); poly('17,28 43,28 30,51', '#f7cf1e'); poly('17,28 30,51 4,51', '#1f5fd1'); poly('43,28 56,51 30,51', '#1f5fd1');
+    } else if (p.shape === 'mega') {
+      var pt = function (R, k) { var a = (72 * k - 90) * Math.PI / 180; return (30 + R * Math.cos(a)).toFixed(1) + ',' + (31 + R * Math.sin(a)).toFixed(1); }, mc = ['#7b34b5', '#d62a1f', '#1da252', '#f7cf1e', '#1f5fd1'];
+      range(5).forEach(function (k) { var m = (72 * k - 54) * Math.PI / 180; poly([pt(27, k), (30 + 27 * Math.cos(m)).toFixed(1) + ',' + (31 + 27 * Math.sin(m)).toFixed(1), pt(27, k + 1), pt(15, k + 1), pt(15, k)].join(' '), mc[k]); });
+      poly(range(5).map(function (k) { return pt(15, k); }).join(' '), '#f5f5f0');
+    } else if (p.shape === 'axis') {
+      // cara de un Axis: los cortes van en diagonal
+      poly('6,6 54,6 54,54 6,54', '#1da252'); poly('6,30 22,22 38,38 30,54', '#f5f5f0'); poly('6,54 6,30 30,54', '#d62a1f'); poly('54,54 38,38 30,54', '#1f5fd1'); poly('6,6 22,22 6,30', '#f58220'); poly('22,22 54,6 38,38', '#f7cf1e');
     } else {
       // skewb: cuadrado con un rombo central y 4 esquinas
       poly('6,6 54,6 54,54 6,54', '#f7cf1e'); poly('30,6 54,30 30,54 6,30', '#d62a1f');
@@ -3538,7 +4432,10 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
   var INTRO = {
     '2x2': ['Aprende a resolver el 2x2 con lo que ya sabes', 'El 2x2 es un 3x3 que solo tiene esquinas. Se resuelve con tres de tus pasos de siempre y no hay ningún algoritmo nuevo.', ['La capa blanca, esquina a esquina.', 'Las esquinas de arriba, cada una en su sitio.', 'Las esquinas de arriba, giradas hasta el final.']],
     pyraminx: ['Aprende a resolver el Pyraminx tú solo', 'Se hace por capas, como el cubo: primero la base y luego lo de arriba. Los dos primeros pasos se ven a simple vista y solo hay dos algoritmos que memorizar.', ['Puntas y centros: un giro cada uno.', 'Las tres aristas de la base: subir, meter y bajar.', 'Las tres aristas de arriba: primero su sitio y después su giro.']],
-    skewb: ['Aprende a resolver el Skewb tú solo', 'Parece el más raro y es de los más cortos: una capa que se razona y un solo algoritmo de cuatro giros que se repite hasta el final.', ['La capa blanca, pieza a pieza.', 'Las cuatro esquinas amarillas, con el algoritmo.', 'Los centros, con el mismo algoritmo repetido.']]
+    skewb: ['Aprende a resolver el Skewb tú solo', 'Parece el más raro y es de los más cortos: una capa que se razona y un solo algoritmo de cuatro giros que se repite hasta el final.', ['La capa blanca, pieza a pieza.', 'Las cuatro esquinas amarillas, con el algoritmo.', 'Los centros, con el mismo algoritmo repetido.']],
+    duo: ['Aprende a resolver el Pyraminx Duo', 'Es el más corto de todos: dos pasos y un solo algoritmo de cuatro giros. Vale para la pirámide de cuatro triángulos por cara que sigue siendo una pirámide al girarla. Si la tuya cambia de forma, es una Pyramorphix y esta guía no le sirve.', ['Las puntas, a ojo.', 'Los centros, con cuatro giros.']],
+    megaminx: ['Aprende a resolver el Megaminx con lo que ya sabes', 'Impresiona por sus doce caras, pero se hace por capas como el 3x3. Los tres primeros pasos y los cuatro últimos son los tuyos, casi iguales. Lo nuevo está en medio y no lleva algoritmos. Es largo: puedes parar y seguir otro día.', ['La primera cara y su capa: tus pasos 1, 2 y 3.', 'Las caras de los lados: abrir, girar y cerrar, con mucho sitio libre.', 'La última cara: tus pasos 4, 5, 6 y 7.']],
+    axis: ['Aprende a resolver el Axis Cube con lo que ya sabes', 'Por dentro es un 3x3 cortado en diagonal, y por eso cambia de forma. Se resuelve con tus 7 pasos de siempre. Lo que se aprende aquí es a reconocer las piezas por su forma y a enderezar los centros.', ['Reconocer centros, aristas y esquinas.', 'Tus 7 pasos del 3x3, con los mismos algoritmos.', 'Un paso nuevo: los centros, que aquí también giran.']]
   };
   function buildIntro() {
     var pz = puzzleById(A.puzzle) || PUZZLES[0], saved = loadProgress();
@@ -3552,17 +4449,18 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
       h('h1', { text: small() ? INTRO[A.puzzle][0] : isBig() ? 'Aprende a resolver el cubo ' + A.puzzle + ' con lo que ya sabes' : 'Aprende a resolver el cubo 3x3 tú solo' }),
       h('p', { class: 'muted', text: small() ? INTRO[A.puzzle][1] : isBig() ? 'Primero juntas los centros y las aristas. Cuando están, tu ' + A.puzzle + ' se comporta como un 3x3 y lo terminas con los 7 pasos de siempre.' + (is4() ? ' Solo hay dos sorpresas, las paridades, y te avisamos cuando salgan.' : '') : 'Fotografía tu cubo, la app lee los colores y te enseña el método por capas en 7 pasos, con el cubo en 3D y cada movimiento explicado.' }),
       h('ol', { class: 'how' },
-        h('li', null, h('span', { text: isPyr() ? 'Haces 4 fotos, una por cada cara, en el orden que quieras. La app coloca cada cara sola.' : 'Haces 6 fotos, una por cada cara, en el orden que quieras. La app reconoce cada cara y su giro sola.' })),
-        h('li', null, h('span', { text: 'Compruebas los colores y corriges los que se hayan leído mal.' })),
+        h('li', null, h('span', { text: isShape() ? 'Copias tu cubo en la pantalla pieza a pieza. Como cambia de forma, no se puede leer con fotos.' : A.puzzle === 'duo' ? 'Haces 4 fotos, una por cada cara, en el orden que te indica la app. Tiene tan pocas piezas que en otro orden podría confundirse.' : isPyr() ? 'Haces 4 fotos, una por cada cara, en el orden que quieras. La app coloca cada cara sola.' : isMega() ? 'Haces 12 fotos, una por cada cara, en el orden que quieras. La app reconoce cada cara y su giro sola.' : 'Haces 6 fotos, una por cada cara, en el orden que quieras. La app reconoce cada cara y su giro sola.' })),
+        h('li', null, h('span', { text: isShape() ? 'La app comprueba que todo encaja y te avisa si alguna pieza no puede estar así.' : 'Compruebas los colores y corriges los que se hayan leído mal.' })),
         h('li', null, h('span', { text: 'Sigues los pasos en la pantalla mientras mueves tu ' + thing() + ' real. Tú decides el ritmo.' }))),
       h('div', { class: 'row' },
-        h('button', { class: 'btn primary grow', onclick: function () { A.fromPhotos = true; go('capture'); } }, 'Empezar con fotos'),
-        h('button', { class: 'btn grow', onclick: function () { A.fromPhotos = false; A.names = defNames(); A.state = eng().solvedState(); go('review'); } }, 'Poner los colores a mano'))));
+        isShape() ? h('button', { class: 'btn primary grow', onclick: function () { A.fromPhotos = false; A.names = defNames(); A.state = eng().solvedState(); A.conf = {}; go('review'); } }, 'Copiar mi ' + thing())
+          : [h('button', { class: 'btn primary grow', onclick: function () { A.fromPhotos = true; go('capture'); } }, 'Empezar con fotos'),
+            h('button', { class: 'btn grow', onclick: function () { A.fromPhotos = false; A.names = defNames(); A.state = eng().solvedState(); go('review'); } }, 'Poner los colores a mano')])));
     if (isBig() || small()) app.appendChild(h('section', { class: 'card' }, h('h3', { text: 'El camino' }), small() ? h('ol', { class: 'how' }, INTRO[A.puzzle][2].map(function (t) { return h('li', null, h('span', { text: t })); })) : planBig()));
     app.appendChild(h('section', { class: 'card' },
       h('h3', { text: 'Probar sin ' + thing() }),
       h('p', { class: 'muted', text: 'Carga un ' + thing() + ' mezclado al azar para ver cómo funciona el tutor.' }),
-      h('button', { class: 'btn', onclick: function () { A.fromPhotos = false; A.names = defNames(); A.state = eng().scramble(isBig() ? 60 : 22).state; go('review'); } }, isPoly() ? thing() + ' de ejemplo' : 'Cubo de ejemplo')));
+      h('button', { class: 'btn', onclick: function () { A.fromPhotos = false; A.names = defNames(); A.state = eng().scramble(isBig() ? 60 : 22).state; A.conf = null; go('review'); } }, isPoly() ? thing() + ' de ejemplo' : 'Cubo de ejemplo')));
     installCard();
   }
 
@@ -3577,10 +4475,14 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
   ];
   var CAP_PYR = [
     { f: 0, title: 'Cara de delante', hold: 'Busca la punta que no tiene AMARILLO y ponla arriba. Gira hasta que la punta que no tiene VERDE quede detrás. Fotografía la cara que tienes delante, con una punta hacia arriba.' },
-    { f: 2, title: 'Cara de la derecha', hold: 'Gira el Pyraminx hacia la izquierda, con la base abajo, y fotografía la cara que queda delante.' },
+    { f: 2, title: 'Cara de la derecha', hold: 'Gira la pirámide hacia la izquierda, con la base abajo, y fotografía la cara que queda delante.' },
     { f: 1, title: 'Cara de la izquierda', hold: 'Otro giro igual hacia la izquierda y fotografía la cara que queda delante.' },
     { f: 3, title: 'La base', hold: 'Dale la vuelta y fotografía la base, también con una punta hacia arriba.' }
   ];
+  var CAP_MEGA = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 6].map(function (f, k) {
+    var c = ['blanco', 'verde', 'rojo', 'azul', 'amarillo', 'morado', 'gris', 'crema', 'rosa', 'lima', 'naranja', 'celeste'][f];
+    return { f: f, title: 'Cara del centro ' + c, hold: 'Busca el centro ' + c.toUpperCase() + ' y fotografía esa cara de frente, con una punta del pentágono hacia arriba.' + (k ? '' : ' Da igual qué punta: la app gira cada cara sola.') };
+  });
   // sin centros fijos la cara no se reconoce por el centro: se parte de una esquina
   var HOLD4 = {
     2: 'Este cubo no tiene centros fijos, así que te guías por una esquina. Busca la esquina BLANCO-VERDE-ROJO y ponla arriba, delante a la derecha, con el blanco mirando arriba y el verde hacia ti. Fotografía la cara de delante.',
@@ -3592,6 +4494,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
   };
   var NET_POS = { U: [1, 0], L: [0, 1], F: [1, 1], R: [2, 1], B: [3, 1], D: [1, 2] };
   function netSVG(hl) {
+    if (isMega()) return '';
     if (isPyr()) return '<svg class="net" viewBox="0 0 124 108" role="img" aria-label="Esquema de la cara que toca fotografiar">' +
       [[1, '4,4 60,4 32,52'], [0, '32,52 60,4 88,52'], [2, '60,4 116,4 88,52'], [3, '32,54 88,54 60,102']].map(function (t) { return '<polygon points="' + t[1] + '" fill="' + (t[0] === hl ? 'var(--accent)' : 'var(--line)') + '" stroke="var(--bg)" stroke-width="2"/>'; }).join('') + '</svg>';
     var s = '<svg class="net" viewBox="0 0 124 94" role="img" aria-label="Esquema de la cara que toca fotografiar">';
@@ -3632,7 +4535,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     return el;
   }
   function outline() { // contorno de la cara
-    return eng().SIDES === 3 ? [eng().CELLS[0][0], eng().CELLS[8][1], eng().CELLS[4][2]] : [[0, 0], [1, 0], [1, 1], [0, 1]];
+    return eng().SIDES === 5 ? range(5).map(function (k) { return eng().CELLS[6 + k][0]; }) : eng().NF === 4 ? [eng().CELLS[0][0], eng().CELLS[3][1], eng().CELLS[1][2]] : eng().SIDES === 3 ? [eng().CELLS[0][0], eng().CELLS[8][1], eng().CELLS[4][2]] : [[0, 0], [1, 0], [1, 1], [0, 1]];
   }
   function polyFace(cls, tag, colors) {
     var box = h('span', { class: cls + ' pface' }, h('i', { class: 'pbase', style: 'clip-path:' + clipOf(insetPoly(outline(), -.02, .05), [-.05, -.05, 1.1, 1.1]) }));
@@ -3647,7 +4550,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
   var CANVAS = 360;
   function buildCapture() {
     var cap = A.cap, sz = size(), pp = per(), nf = faces().length, poly = isPoly();
-    var order = isPyr() ? CAP_PYR : CAP;
+    var order = isPyr() ? CAP_PYR : isMega() ? CAP_MEGA : CAP;
     var cur = order[cap.idx];
     var cv = h('canvas', { width: CANVAS, height: CANVAS });
     var empty = h('div', { class: 'frame-empty', text: 'Haz la foto o elígela de la galería. Encaja la cara dentro del cuadro.' });
@@ -3733,7 +4636,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     cv.addEventListener('wheel', function (e) { e.preventDefault(); cap.zoom = Math.max(1, Math.min(3, cap.zoom * (e.deltaY < 0 ? 1.06 : 0.94))); zoom.value = String(cap.zoom); draw(); }, { passive: false });
 
     function sampleFace(canvas) {
-      var ctx = (canvas || cv).getContext('2d'), G = CANVAS * 0.86, x0 = (CANVAS - G) / 2, cell = G / (isPyr() ? 6 : poly ? 3 : sz), win = Math.max(8, Math.round(cell * 0.34)), out = [];
+      var ctx = (canvas || cv).getContext('2d'), G = CANVAS * 0.86, x0 = (CANVAS - G) / 2, cell = G / (A.puzzle === 'duo' ? 4 : isPyr() ? 6 : isMega() ? 5.5 : poly ? 3 : sz), win = Math.max(8, Math.round(cell * 0.34)), out = [];
       var mids = poly ? eng().CELLS.map(PZ.centroid) : range(sz * sz).map(function (k) { return [(k % sz + 0.5) / sz, (((k / sz) | 0) + 0.5) / sz]; });
       for (var m = 0; m < mids.length; m++) {
         var cx = Math.round(x0 + mids[m][0] * G - win / 2), cy = Math.round(x0 + mids[m][1] * G - win / 2);
@@ -3781,10 +4684,10 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
         useBtn),
       inCam, inGal,
       cap.samples[cur.f] && !cap.img ? swatchBox : null,
-      h('p', { class: 'muted small', text: is4() || small() ? 'Si te equivocas de orden o de giro no pasa nada: la app coloca cada cara probando hasta que las piezas encajan.' : 'No importa el orden: la app reconoce cada cara por el color de su centro.' })));
+      h('p', { class: 'muted small', text: is4() || (small() && !isMega()) ? 'Si te equivocas de orden o de giro no pasa nada: la app coloca cada cara probando hasta que las piezas encajan.' : 'No importa el orden: la app reconoce cada cara por el color de su centro.' })));
     app.appendChild(h('section', { class: 'card' },
       h('h2', { text: 'Haz ' + nf + ' fotos y elígelas de una vez' }),
-      h('p', { class: 'muted', text: 'Una foto a cada cara del ' + thing() + ', en el orden que quieras y girándolo como te sea más cómodo. ' + (isPyr() ? 'Haz cada foto de frente y con una punta de la cara hacia arriba. La app prueba cómo encajan las piezas para colocar cada cara sola.' : small() ? 'La app prueba cómo encajan las piezas para colocar y girar cada cara sola.' : is4() ? 'El 4x4 no tiene centros fijos, así que la app prueba cómo encajan las esquinas y las aristas para colocar y girar cada cara sola.' : 'La app reconoce cada cara por el color de su centro y la coloca y la gira sola.') }),
+      h('p', { class: 'muted', text: A.puzzle === 'duo' ? 'Una foto a cada cara, de frente, con una punta hacia arriba y en este orden: la de delante, la de la derecha, la de la izquierda y la base. Tiene tan pocas piezas que en otro orden la app podría confundirse; si duda, te avisa.' : 'Una foto a cada cara del ' + thing() + ', en el orden que quieras y girándolo como te sea más cómodo. ' + (isMega() ? 'Haz cada foto de frente y con una punta del pentágono hacia arriba. La app reconoce cada cara por el color de su centro y la gira sola.' : isPyr() ? 'Haz cada foto de frente y con una punta de la cara hacia arriba. La app prueba cómo encajan las piezas para colocar cada cara sola.' : small() ? 'La app prueba cómo encajan las piezas para colocar y girar cada cara sola.' : is4() ? 'El 4x4 no tiene centros fijos, así que la app prueba cómo encajan las esquinas y las aristas para colocar y girar cada cara sola.' : 'La app reconoce cada cara por el color de su centro y la coloca y la gira sola.') }),
       allBtn,
       batchMsg, inAll,
       h('p', { class: 'muted small', text: 'Cada cara debe ocupar casi toda la foto, de frente, con luz uniforme y sin reflejos.' + (sz > 3 ? ' En el ' + A.puzzle + ' las pegatinas son pequeñas: si se leen mal, hazlas una por una y ajusta el encuadre a la cuadrícula.' : '') })));
@@ -3801,7 +4704,12 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
   }
 
   /* --------------------------------------------------------------- revisión */
+  // en los que cambian de forma no hay colores mal leídos, sino piezas mal copiadas
+  function shapeErr(e) {
+    return { twist: 'Alguna esquina está girada de otra manera. Repasa el giro de las ocho esquinas.', flip: 'Alguna arista está puesta al revés. Repasa el giro de las doce aristas.', parity: 'Hay dos piezas cambiadas entre sí. Repasa las que se parecen.', centerTwist: 'Algún centro está girado de otra manera. Repasa el giro de los seis centros.' }[e.code] || 'Alguna pieza no puede estar así.';
+  }
   function errText(e) {
+    if (isShape()) return shapeErr(e);
     switch (e.code) {
       case 'count': return 'Hay ' + e.n + ' pegatinas de color ' + nm(e.color) + ' y deberían ser ' + per() + '.';
       case 'centers5': return 'Los centros no cuadran: de cada color tiene que haber 4 piezas en cruz y 4 en esquina alrededor de los centros fijos.';
@@ -3809,9 +4717,13 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
       case 'centers4': return 'Los centros no cuadran: entre las cuatro pegatinas del medio de todas las caras tiene que haber 4 de cada color.';
       case 'corners4': return 'Hay una esquina con colores que no pueden ir juntos. Suele ser un rojo/naranja o blanco/amarillo confundido, o una cara girada.';
       case 'wings4': return 'Alguna pieza de arista tiene un color equivocado o está repetida.';
-      case 'axialP': return 'Los centros pegados a las puntas no cuadran: cada uno tiene los colores de las tres caras que toca, siempre en el mismo orden.';
+      case 'centersD': return 'Los centros de las caras no cuadran: hay cuatro, uno de cada color.';
+      case 'centersDswap': return 'Los colores son posibles por separado, pero no juntos. Revisa el giro de cada cara y los cuatro centros.';
+      case 'axialP': return A.puzzle === 'duo' ? 'Alguna punta tiene un color equivocado: cada una lleva los colores de tres caras, siempre en el mismo orden.' : 'Los centros pegados a las puntas no cuadran: cada uno tiene los colores de las tres caras que toca, siempre en el mismo orden.';
       case 'tipP': return 'Alguna punta tiene un color equivocado: lleva los mismos tres colores que la pieza que tiene pegada.';
       case 'edgeP': return 'Alguna arista tiene un color equivocado o está repetida. Hay seis, una por cada pareja de colores.';
+      case 'centersM': return 'Los centros no cuadran: hay doce, uno de cada color, y siempre en el mismo orden alrededor.';
+      case 'pieceM': return 'Hay alguna pieza con colores que no pueden ir juntos. Mira los colores parecidos: blanco y crema, los dos verdes, los dos azules.';
       case 'centersK': return 'Los centros no cuadran: tiene que haber uno de cada color.';
       case 'cornersK': return 'Las esquinas no pueden estar así: alguna está girada sobre sí misma o hay dos caras cambiadas.';
       case 'centersSwap': return 'Hay dos centros intercambiados. Revisa los colores del centro de cada cara.';
@@ -3824,8 +4736,61 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
       default: return 'Algo no cuadra en los colores.';
     }
   }
+  /* ------------------------------ copiar un puzle que cambia de forma */
+  // dibujo de una pieza suelta: se ve la parte que da hacia fuera
+  function pieceSVG(id) {
+    var E = eng(), p = E.PIECES[id], w = PZ.unit(PZ.unit(p.mid).map(function (v, k) { return v + [0.12, 0.22, 0.1][k]; })), u = PZ.unit(PZ.cross(Math.abs(w[1]) > 0.9 ? [0, 0, -1] : [0, 1, 0], w)), v = PZ.cross(w, u);
+    var fs = p.faces.filter(function (f) { return PZ.dot(f.n, w) > 0.02; }).sort(function (a, b) { return (a.c ? 1 : 0) - (b.c ? 1 : 0); }).map(function (f) { return { c: f.c, p: f.poly.map(function (q) { return [PZ.dot(q, u), -PZ.dot(q, v)]; }) }; });
+    var bx = boxOf([].concat.apply([], fs.map(function (f) { return f.p; }))), s = Math.max(bx[2], bx[3]) * 1.12, x = bx[0] - (s - bx[2]) / 2, y = bx[1] - (s - bx[3]) / 2;
+    return '<svg class="psvg" viewBox="' + [x, y, s, s].map(function (n) { return n.toFixed(3); }).join(' ') + '" aria-hidden="true">' + fs.map(function (f) { return '<path d="' + pathOf(f.p) + '" fill="' + (f.c ? dispColor(f.c) : 'var(--inside)') + '"/>'; }).join('') + '</svg>';
+  }
+  var KIND_ES = { 1: ['centro', 'centros'], 2: ['arista', 'aristas'], 3: ['esquina', 'esquinas'] };
+  function buildCopy() {
+    var E = eng(), N = E.PIECES.length, order = E.PIECES.map(function (p) { return p.id; }).sort(function (a, b) { return E.PIECES[a].kind - E.PIECES[b].kind || E.SLOTS[b][1] - E.SLOTS[a][1] || E.SLOTS[b][2] - E.SLOTS[a][2]; });
+    if (!A.conf) { A.conf = {}; range(N).forEach(function (i) { A.conf[i] = true; }); } // ya copiado: solo se corrige
+    var sel = order.filter(function (i) { return !A.conf[i]; })[0], conf = A.conf; if (sel === undefined) sel = order[0];
+    var scene = h('div', { class: 'scene', style: '--n:1' }), cube = new Shape3D(scene, E), down = null, moved = 0;
+    var statusBox = h('div', { class: 'status', role: 'status' }), panel = h('div', { class: 'copy' });
+    var solveBtn = h('button', { class: 'btn primary', type: 'button', onclick: startLearn }, A.fix ? 'Seguir desde aquí' : 'Resolver y enseñarme'), goBox = h('div', { class: 'paint' }, solveBtn);
+    scene.addEventListener('pointerdown', function (e) { down = [e.clientX, e.clientY]; moved = 0; });
+    scene.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down[0], dy = e.clientY - down[1]; moved += Math.abs(dx) + Math.abs(dy); if (moved > 6 && !scene.hasPointerCapture(e.pointerId)) scene.setPointerCapture(e.pointerId); cube.ry += dx * 0.6; cube.rx = Math.max(-85, Math.min(85, cube.rx - dy * 0.6)); down = [e.clientX, e.clientY]; cube.applyView(); });
+    scene.addEventListener('pointerup', function (e) { if (down && moved < 6) { var t = document.elementFromPoint(e.clientX, e.clientY), k = t && t.closest && t.closest('.sp'); if (k) pick(+k.dataset.slot); } down = null; });
+    scene.addEventListener('pointercancel', function () { down = null; });
+    function look() { // el hueco elegido, de cara
+      var s = E.SLOTS[sel]; cube.ry = -Math.atan2(s[0], s[2] || (s[0] ? 0 : 1)) / Math.PI * 180 + (s[0] && s[2] ? 0 : -14); cube.rx = s[1] > 0 ? -36 : s[1] < 0 ? 36 : -12; if (!s[0] && !s[2]) { cube.ry = -20; cube.rx = s[1] * -62; } cube.applyView();
+    }
+    function pick(i) { sel = i; keepFocus(draw); }
+    function change(st) { A.state = st; keepFocus(draw); }
+    function draw() {
+      var left = order.filter(function (i) { return !conf[i]; }), kind = E.PIECES[sel].kind, id = E.pieceAt(A.state, sel), same = E.PIECES.filter(function (p) { return p.kind === kind; }), v = E.validate(A.state);
+      cube.setState(A.state, null, E.STK[sel], conf);
+      clear(statusBox); statusBox.className = 'status ' + (left.length ? '' : v.ok ? 'ok' : 'err');
+      if (left.length) statusBox.appendChild(document.createTextNode('Llevas ' + (N - left.length) + ' de ' + N + ' piezas. Las grises están por copiar.'));
+      else if (v.ok) statusBox.appendChild(document.createTextNode('Todo encaja: este ' + thing() + ' se puede resolver.'));
+      else { statusBox.appendChild(document.createTextNode('Algo no cuadra todavía:')); statusBox.appendChild(h('ul', null, v.errors.map(function (e) { return h('li', { text: errText(e) }); }))); }
+      solveBtn.disabled = !!left.length || !v.ok; goBox.style.display = left.length ? 'none' : ''; // mientras se copia, no tapa las piezas
+      clear(panel);
+      panel.appendChild(h('div', null, h('div', { class: 'kicker', text: KIND_ES[kind][0] + ' · ' + window.CuboShape.where(E.SLOTS[sel]) }), h('h3', { text: E.pieceName(nm, id).replace(/^./, function (c) { return c.toUpperCase(); }) })));
+      panel.appendChild(h('p', { class: 'muted', text: kind === 1 ? 'Los centros no cambian de sitio. Gíralo hasta que quede como en el tuyo.' : 'Mira qué pieza hay ahí en el tuyo, tócala en la lista y gírala hasta que quede igual.' }));
+      panel.appendChild(h('div', { class: 'row' },
+        h('button', { class: 'btn grow', type: 'button', 'data-fk': 'spin', onclick: function () { change(E.spin(A.state, sel)); } }, ico('turn'), 'Girar la pieza'),
+        h('button', { class: 'btn grow okp' + (left.length ? ' primary' : ''), type: 'button', 'data-fk': 'okp', onclick: function () { conf[sel] = true; var at = order.indexOf(sel), nx = order.slice(at + 1).concat(order.slice(0, at)).filter(function (i) { return !conf[i]; })[0]; if (nx === undefined) nx = order[(at + 1) % N]; sel = nx; look(); keepFocus(draw); } }, left.length ? 'Está igual: siguiente' : 'Siguiente pieza')));
+      if (kind > 1) panel.appendChild(h('div', { class: 'tray', role: 'group', 'aria-label': 'Elegir ' + KIND_ES[kind][0] }, same.map(function (p) {
+        var at = E.layout(A.state).filter(function (l) { return l.id === p.id; })[0].slot, used = conf[at] && at !== sel;
+        return h('button', { class: 'tpc' + (p.id === id ? ' on' : '') + (used ? ' used' : ''), type: 'button', 'data-fk': 'tp' + p.id, 'aria-pressed': String(p.id === id), 'aria-label': E.pieceName(nm, p.id) + (used ? ', ya puesta en otro sitio' : ''), html: pieceSVG(p.id), onclick: function () { if (p.id === id) return; if (used) conf[at] = false; change(E.put(A.state, sel, p.id)); } });
+      })));
+    }
+    app.appendChild(h('section', { class: 'plain rhead' },
+      h('h2', { text: A.fix ? 'Revisa cómo está ahora' : 'Copia tu ' + thing() }), h('p', { class: 'hold', text: holdText() }),
+      h('p', { class: 'muted', text: A.fix ? 'Así debería estar en este punto de la guía. Toca en el dibujo las piezas que en el tuyo estén distintas y corrígelas.' : 'Sin cambiar cómo lo sujetas, copia las piezas de una en una. El dibujo se gira solo hacia la que toca, y puedes tocar cualquier otra. Es la parte más pesada: son ' + N + ' piezas y solo se hace una vez.' }),
+      A.fix ? h('div', { class: 'row' }, h('button', { class: 'btn ghost grow', type: 'button', onclick: closeFix }, 'Volver a la guía sin cambios'), h('button', { class: 'btn ghost grow', type: 'button', onclick: function () { A.conf = {}; A.state = E.solvedState(); go('review'); } }, 'Copiarlo entero otra vez')) : null, statusBox));
+    app.appendChild(h('section', { class: 'plain copybox' }, h('div', { class: 'stage3d' }, scene), panel));
+    app.appendChild(goBox);
+    look(); draw();
+  }
   function buildReview() {
-    var E = eng(), FS = faces(), sz = size(), poly = isPoly(), pp = per(), mid = small() ? -1 : (pp - 1) / 2; // sin centros fijos se pueden pintar todas
+    if (isShape()) { buildCopy(); return; }
+    var E = eng(), FS = faces(), sz = size(), poly = isPoly(), pp = per(), mid = isMega() ? 0 : small() ? -1 : (pp - 1) / 2; // sin centros fijos se pueden pintar todas
     var statusBox = h('div', { class: 'status', role: 'status' });
     var palette = h('div', { class: 'palette', role: 'group', 'aria-label': 'Colores para pintar' });
     var solveBtn = h('button', { class: 'btn primary', type: 'button', onclick: startLearn }, A.fix ? 'Seguir desde aquí' : 'Resolver y enseñarme');
@@ -3851,7 +4816,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     var methodBox = h('div', { class: 'method' }, h('div', { class: 'muted small', text: 'Nivel de enseñanza' }), h('div', { class: 'segs' }, mBtns), methodNote, marksNote, resetBtn);
     drawMarks();
     drawMethod();
-    var order = isPyr() ? [0, 1, 2, 3] : [0, 2, 1, 5, 4, 3];
+    var order = E.ORDER || (isPyr() ? [0, 1, 2, 3] : [0, 2, 1, 5, 4, 3]);
 
     function refresh() { keepFocus(paint); }
     function paint() {
@@ -3878,12 +4843,12 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     function drawFaces() {
       clear(facesBox);
       order.forEach(function (f) {
-        var g = poly ? polyFace('fgrid') : h('div', { class: 'fgrid', style: '--n:' + sz });
+        var g = poly ? polyFace('fgrid' + (isMega() && f && f < 6 ? ' flip' : '')) : h('div', { class: 'fgrid', style: '--n:' + sz });
         // cada cara es una sola parada del tabulador; dentro se va con las flechas
         g.addEventListener('focusin', function (e) { Array.prototype.forEach.call(g.querySelectorAll('.stk'), function (b) { b.tabIndex = b === e.target ? 0 : -1; }); });
         for (var k = 0; k < pp; k++) (function (idx) {
           var center = idx % pp === mid;
-          var b = h('button', { class: 'stk' + (center ? ' center' : ''), tabindex: idx % pp ? '-1' : '0', style: '--sc:' + dispColor(A.state[idx]), 'aria-label': 'Pegatina ' + (idx % pp + 1) + ' de ' + FACE_ES[FS[f]] + ': ' + nm(A.state[idx]), onclick: function () {
+          var b = h('button', { class: 'stk' + (center ? ' center' : ''), tabindex: idx % pp ? '-1' : '0', style: '--sc:' + dispColor(A.state[idx]), 'aria-label': 'Pegatina ' + (idx % pp + 1) + ' de ' + faceEs(FS[f]) + ': ' + nm(A.state[idx]), onclick: function () {
             if (center || !A.active) return;
             A.state[idx] = A.active; b.style.setProperty('--sc', dispColor(A.active)); refresh();
           } });
@@ -3891,15 +4856,15 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
           (poly ? g.lastChild : g).appendChild(b);
         })(f * pp + k);
         facesBox.appendChild(h('div', { class: 'fedit' },
-          h('header', null, h('span', null, h('b', { text: FACE_ES[FS[f]][0].toUpperCase() + FACE_ES[FS[f]].slice(1) }), is4() || small() ? '' : 'centro ' + nm(FS[f])),
-            h('button', { class: 'rot', title: 'Girar esta cara', 'aria-label': 'Girar la cara ' + FACE_ES[FS[f]], 'data-fk': 'rot' + f, onclick: function () { A.state = E.rotateFaceBlock(A.state, f, 1); keepFocus(drawFaces); refresh(); } }, ico('turn'))),
+          h('header', null, h('span', null, h('b', { text: faceEs(FS[f])[0].toUpperCase() + faceEs(FS[f]).slice(1) }), is4() || (small() && !isMega()) ? '' : 'centro ' + nm(FS[f])),
+            h('button', { class: 'rot', title: 'Girar esta cara', 'aria-label': 'Girar la cara ' + faceEs(FS[f]), 'data-fk': 'rot' + f, onclick: function () { A.state = E.rotateFaceBlock(A.state, f, 1); keepFocus(drawFaces); refresh(); } }, ico('turn'))),
           g));
       });
     }
     app.appendChild(h('section', { class: 'plain rhead' },
       h('h2', { text: A.fix ? 'Revisa los colores de ahora' : 'Revisa los colores' }),
       A.fix || is4() || small() ? h('p', { class: 'hold', text: holdText() }) : null,
-      h('p', { class: 'muted', text: A.fix && !A.fromPhotos ? 'Así debería estar tu ' + thing() + ' en este punto de la guía. Elige un color de la paleta y pinta las pegatinas que en el tuyo sean distintas. Si hay muchas, es más rápido hacer fotos nuevas.' : A.fromPhotos ? 'Compara cada cara con tu ' + thing() + '. Elige un color de la paleta y toca las pegatinas que estén mal. Si una cara salió girada, usa su botón de girar.' : 'Elige un color de la paleta y toca las pegatinas para pintarlas igual que tu ' + thing() + '. ' + (small() ? 'Se pintan todas.' : is4() ? 'En el 4x4 se pintan todas, también las del medio.' : 'Los centros no se pueden cambiar.') }),
+      h('p', { class: 'muted', text: A.fix && !A.fromPhotos ? 'Así debería estar tu ' + thing() + ' en este punto de la guía. Elige un color de la paleta y pinta las pegatinas que en el tuyo sean distintas. Si hay muchas, es más rápido hacer fotos nuevas.' : A.fromPhotos ? 'Compara cada cara con tu ' + thing() + '. Elige un color de la paleta y toca las pegatinas que estén mal. Si una cara salió girada, usa su botón de girar.' : 'Elige un color de la paleta y toca las pegatinas para pintarlas igual que tu ' + thing() + '. ' + (small() && !isMega() ? 'Se pintan todas.' : is4() ? 'En el 4x4 se pintan todas, también las del medio.' : 'Los centros no se pueden cambiar.') }),
       A.fromPhotos && A.autoNote ? h('p', { class: 'muted small', text: A.autoNote }) : null,
       A.nameClash ? h('p', { class: 'status err', text: 'No he podido distinguir bien los colores de los centros; uso los nombres estándar. Si tu cubo es distinto, ignora los nombres.' }) : null,
       A.fix ? h('div', { class: 'row' },
@@ -3934,7 +4899,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
   // «Me he liado»: se pausa la guía y se abren los colores tal como debería estar el cubo en este momento.
   function openFix(state, li, mi) {
     A.fix = { state: A.state, levels: A.levels, result: A.result, fromPhotos: A.fromPhotos, li: li, mi: mi };
-    A.state = homeState(state); A.fromPhotos = false; A.active = null;
+    A.state = homeState(state); A.fromPhotos = false; A.active = null; A.conf = null;
     go('review');
   }
   function closeFix() {
@@ -4091,6 +5056,71 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     });
   };
 
+  /* ---------------------------------------- los que cambian de forma, en 3D */
+  // Con piezas tan irregulares el 3D de CSS mezcla caras de delante y de detrás, así que se dibuja en SVG de atrás hacia delante.
+  // El orden es exacto: los cortes son planos paralelos y entre dos piezas siempre tapa la que está en la rebanada más cercana al ojo.
+  // Misma API que Cube3D.
+  function Shape3D(host, E) {
+    this.E = E; this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); this.svg.setAttribute('viewBox', '-50 -50 100 100'); this.svg.setAttribute('class', 'shape3d'); this.svg.setAttribute('aria-hidden', 'true'); host.appendChild(this.svg);
+    this.pcs = E.PIECES.map(function (p) {
+      return p.faces.map(function (f) {
+        var u = PZ.unit(PZ.cross(Math.abs(f.n[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0], f.n)), v = PZ.cross(u, f.n), d = PZ.dot(f.poly[0], f.n);
+        function up(q) { return f.n.map(function (n, j) { return n * d + u[j] * q[0] + v[j] * q[1]; }); }
+        return { n: f.n, d: d, c: f.c, base: f.poly, sticker: f.c ? insetPoly(f.poly.map(function (q) { return [PZ.dot(q, u), PZ.dot(q, v)]; }), 0.025, 0.06).map(up) : null };
+      });
+    });
+    this.rx = E.VIEW.rx; this.ry = E.VIEW.ry; this.lay = []; this.on = {}; this.conf = null; this.turn = null;
+  }
+  Shape3D.prototype.setLabels = function () {};
+  Shape3D.prototype.applyView = function () { this.draw(); };
+  // conf: sitios ya copiados (los demás salen en gris); solo se usa al copiar el puzle
+  Shape3D.prototype.setState = function (state, focus, hl, conf) {
+    var E = this.E, on = this.on = {}; (hl || []).forEach(function (s) { on[E.OWNER[s]] = 1; }); this.lay = E.layout(state); this.conf = conf || null; this.draw();
+  };
+  function mulM(A, B) { return A.map(function (r) { return [0, 1, 2].map(function (j) { return r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]; }); }); }
+  function mulV(A, v) { return A.map(function (r) { return r[0] * v[0] + r[1] * v[1] + r[2] * v[2]; }); }
+  function flipM(A) { return [0, 1, 2].map(function (j) { return [A[0][j], A[1][j], A[2][j]]; }); }
+  Shape3D.prototype.draw = function () {
+    var self = this, E = this.E, D = 500 / (60 * E.VIEW.scale), K = 60 * E.VIEW.scale, dy = 60 * E.VIEW.dy, out = '', T = this.turn; // D: distancia del ojo, en unidades del puzle
+    var b = -this.rx * Math.PI / 180, a = this.ry * Math.PI / 180, cb = Math.cos(b), sb = Math.sin(b), ca = Math.cos(a), sa = Math.sin(a);
+    var V = mulM([[1, 0, 0], [0, cb, -sb], [0, sb, cb]], [[ca, 0, sa], [0, 1, 0], [-sa, 0, ca]]), rest = this.lay, moving = [];
+    function group(ls, M) {
+      var eye = mulV(flipM(M), [0, 0, D]), cell = eye.map(function (x) { return x > E.CUT ? 1 : x < -E.CUT ? -1 : 0; });
+      function far(l) { return E.SLOTS[l.slot].reduce(function (t, x, i) { return t + Math.abs(x - cell[i]); }, 0); }
+      function path(poly, R) { return 'M' + poly.map(function (p) { var q = mulV(R, p), k = K * D / (D - q[2]); return (q[0] * k).toFixed(2) + ' ' + (dy - q[1] * k).toFixed(2); }).join('L') + 'Z'; }
+      ls.slice().sort(function (x, y) { return far(y) - far(x); }).forEach(function (l) {
+        var R = mulM(M, E.ROT24[l.rot].m), cls = (self.on[l.slot] ? ' hl' : '') + (self.conf && !self.conf[l.slot] && !self.on[l.slot] ? ' ghost' : ''), inner = '', outer = '';
+        self.pcs[l.id].forEach(function (f) {
+          var n = mulV(R, f.n); if (D * n[2] <= f.d) return; // mira hacia atrás
+          var t = '<path class="' + (f.c ? 'base' : 'in i' + (n[1] > 0.45 ? 2 : n[0] > 0.2 ? 0 : 1)) + '" d="' + path(f.base, R) + '"/>';
+          if (f.c) outer += t + '<path class="s" fill="' + dispColor(f.c) + '" d="' + path(f.sticker, R) + '"/>'; else inner += t;
+        });
+        out += '<g class="sp' + cls + '" data-slot="' + l.slot + '">' + inner + outer + '</g>';
+      });
+    }
+    if (T) {
+      var c = Math.cos(T.a), s = Math.sin(T.a), x = T.ax, W = mulM(V, [0, 1, 2].map(function (i) { return [0, 1, 2].map(function (j) { return x[i] * x[j] * (1 - c) + (i === j ? c : 0) + (i === j ? 0 : ((j - i + 3) % 3 === 1 ? -1 : 1) * x[3 - i - j] * s); }); }));
+      if (!T.whole) { moving = rest.filter(function (l) { return PZ.dot(E.SLOTS[l.slot], x) > 0.5; }); rest = rest.filter(function (l) { return moving.indexOf(l) < 0; }); } else { moving = rest; rest = []; }
+      var front = PZ.dot(mulV(flipM(V), [0, 0, D]), x) > E.CUT;
+      if (!front) group(moving, W); group(rest, V); if (front) group(moving, W);
+    } else group(rest, V);
+    this.svg.innerHTML = out;
+  };
+  Shape3D.prototype.move = function (token, ms) {
+    var self = this, m = this.E.MOVES[token], end = m.deg * Math.PI / 180, t0 = null;
+    return new Promise(function (resolve) {
+      if (!ms) return resolve();
+      self.svg.classList.add('turning');
+      function step(now) {
+        if (t0 === null) t0 = now;
+        var t = Math.min(1, (now - t0) / ms), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(2 - 2 * t, 3) / 2;
+        self.turn = { ax: PZ.unit(m.axis), a: -end * e, whole: m.min <= -1 }; self.draw();
+        if (t < 1) requestAnimationFrame(step); else { self.turn = null; self.svg.classList.remove('turning'); resolve(); }
+      }
+      requestAnimationFrame(step);
+    });
+  };
+
   /* ---------------------------------------------------------- tutor 3D */
   var MOVE_ES = {
     R: 'cara derecha hacia arriba', "R'": 'cara derecha hacia abajo', R2: 'cara derecha, media vuelta',
@@ -4208,8 +5238,8 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
   function fullOf(n) { return stepInfo(n, 'full', STAGE_FULL); }
   function courseStages() {
     if (small()) return eng().course(nm).map(function (s) {
-      return Object.assign({ tip: '' }, s, s.pics ? { extra: function () { // dibujos de una cara: letra = color, guion = da igual
-        return h('div', { class: 'topgrids' }, s.pics.map(function (p) { return h('figure', { class: 'topgrid minip' }, polyFace('pic', 'b', p[0].map(function (c) { return c === '-' ? 'var(--off)' : dispColor(c); })), h('figcaption', null, h('b', { text: p[1] }))); }));
+      return Object.assign({ tip: '' }, s, s.pieces ? { extra: function () { return h('div', { class: 'topgrids' }, s.pieces.map(function (p) { return h('figure', { class: 'topgrid minip' }, h('span', { class: 'pcpic', html: pieceSVG(p[0]) }), h('figcaption', null, h('b', { text: p[1] }))); })); } } : s.pics ? { extra: function () { // dibujos de una cara: letra = color, guion = da igual
+        return h('div', { class: 'topgrids' }, s.pics.map(function (p) { return h('figure', { class: 'topgrid minip' }, polyFace('pic' + (p[2] ? ' flip' : ''), 'b', p[0].map(function (c) { return c === '-' ? 'var(--off)' : dispColor(c); })), h('figcaption', null, h('b', { text: p[1] }))); }));
       } } : {});
     });
     if (is4()) return courseStages4();
@@ -4311,7 +5341,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     var stageTabs = h('nav', { class: 'stepper', 'aria-label': 'Pasos' });
     var scene = h('div', { class: 'scene', style: '--n:' + size() });
     var caption = h('div', { class: 'sr', 'aria-live': 'polite' });
-    var cube = isPoly() ? new Poly3D(scene, E) : new Cube3D(scene, E), VW = E.VIEW || { rx: -26, ry: -38 };
+    var cube = isShape() ? new Shape3D(scene, E) : isPoly() ? new Poly3D(scene, E) : new Cube3D(scene, E), VW = E.VIEW || { rx: -26, ry: -38 };
     var lblBtn = h('button', { 'aria-label': isPoly() ? 'Mostrar las letras de los giros' : 'Mostrar letras de las caras', title: isPoly() ? 'Letras de los giros' : 'Letras de las caras', onclick: function () { cube.setLabels(!cube.labels); lblBtn.classList.toggle('on', cube.labels); } }, 'ABC');
     var pinBtn = h('button', { 'aria-label': 'Fijar el cubo arriba', title: 'Fijar el cubo arriba', 'aria-pressed': 'true', class: 'pinb', onclick: function () { setPin(!pinned); } }, ico('pin'));
     var pinned = true;
@@ -4322,7 +5352,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
       pinBtn,
       h('button', { 'aria-label': 'Ver por detrás', title: 'Ver por detrás', onclick: function () { cube.ry += 180; cube.applyView(); } }, ico('behind')),
       h('button', { 'aria-label': 'Vista inicial', title: 'Vista inicial', onclick: function () { cube.rx = VW.rx; cube.ry = VW.ry; cube.applyView(); } }, ico('home3d')),
-      lblBtn);
+      isShape() ? null : lblBtn);
     var stage = h('div', { class: 'stage3d' }, scene, tools, caption);
     setPin(true);
     // girar la vista arrastrando
@@ -4355,7 +5385,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
         h('p', { text: isPoly() ? E.noteText : 'Cada letra es una cara vista de frente. Sin nada: un cuarto de vuelta en sentido horario. Con apóstrofo (R\'): al revés. Con 2 (R2): media vuelta.' }),
         h('div', { class: 'notation' }, (isPoly() ? E.NOTATION : ['R', "R'", 'L', "L'", 'U', "U'", 'D', "D'", 'F', "F'", 'B', 'x2', 'y'].concat(is4() ? ['Rw', "Rw'", 'Rw2', 'Lw', 'Uw', "Uw'"] : is5() ? ['Rw', "Rw'", 'Lw', 'Uw', 'Dw', "3Rw'"] : [])).reduce(function (a, t) { a.push(h('code', { text: t }), h('span', { text: moveShort(t) })); return a; }, [])),
         isBig() ? h('p', { class: 'muted small', text: 'La w significa «ancho»: giras a la vez la cara de fuera y la capa de al lado.' + (is5() ? ' Con un 3 delante giras tres capas.' : '') }) : null,
-        h('p', { class: 'muted small', text: isPyr() ? 'La y en cursiva gira el Pyraminx entero: cambia la cara que miras, pero no la mezcla.' : 'Las letras en cursiva (x, y) giran el cubo entero: tu cubo cambia de postura pero no de mezcla.' })));
+        h('p', { class: 'muted small', text: E.wholeText ? E.wholeText : isPyr() ? 'La y en cursiva gira el Pyraminx entero: cambia la cara que miras, pero no la mezcla.' : 'Las letras en cursiva (x, y) giran el cubo entero: tu cubo cambia de postura pero no de mezcla.' })));
     var cheat = h('details', null, h('summary', { text: 'Chuleta de los ' + LAST + ' pasos' }),
       h('div', { class: 'body' }, stages.map(function (s) {
         return h('div', { class: 'alg' }, h('b', { text: s.n + '. ' + s.short }), h('span', { class: 'muted', text: s.goal }),
@@ -4642,7 +5672,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     if (!res.ok) { saveProgress(null); go('intro'); return; }
     A.result = res; A.resume = { li: p.li, mi: p.mi }; go('learn');
   }
-  var BY_LEN = { 24: '2x2', 30: 'skewb', 36: 'pyraminx', 54: '3x3', 96: '4x4', 150: '5x5' };
+  var BY_LEN = { 16: 'duo', 24: '2x2', 30: 'skewb', 36: 'pyraminx', 54: '3x3', 72: 'axis', 132: 'megaminx', 96: '4x4', 150: '5x5' };
   function boot(data) {
     try {
       if (data && data.state && BY_LEN[data.state.length]) {
@@ -4653,7 +5683,7 @@ PWAInstall.init({ name: 'Cubo Tutor', icon: 'icons/icon-192.png' });
     } catch (e) { /* ignora */ }
     go('home');
   }
-  window.__cubo = { A: A, go: go, PUZZLES: PUZZLES, classify: classify, colorNameOf: colorNameOf, Cube3D: Cube3D, Poly3D: Poly3D, ENG: ENG, C4: C4, C5: C5, eng: eng, moveHow: moveHow };
+  window.__cubo = { A: A, go: go, PUZZLES: PUZZLES, classify: classify, colorNameOf: colorNameOf, Cube3D: Cube3D, Poly3D: Poly3D, Shape3D: Shape3D, ENG: ENG, C4: C4, C5: C5, eng: eng, moveHow: moveHow };
   if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(function (d) { boot(d); });
   else boot(null);
   booted = true;

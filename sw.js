@@ -1,6 +1,6 @@
 /* Service worker de Cubo Tutor: funciona sin conexión.
    La versión de abajo cambia en cada build, así los móviles reciben siempre la última. */
-var VERSION = '6f6ead7ddd';
+var VERSION = '6b4ca3d3e8';
 var CORE = 'cubo-tutor-core-' + VERSION;
 var RUNTIME = 'cubo-tutor-runtime-2';
 var PRECACHE = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-48.png',

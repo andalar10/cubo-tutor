@@ -32,7 +32,11 @@
       for (k = 0; k < NN; k++) s[k] = k;
       for (k = 0; k < NN; k++) if (dot(PTS[k], ax) > m.min) { var j = KEY[key(turn(ax, m.deg, PTS[k]))]; if (j === undefined) throw new Error('geometría ' + name); s[j] = k; }
       SRC[name] = s; MOVES[name] = { axis: ax, deg: m.deg, min: m.min };
-      if (m.deg === 90) {
+      if (m.deg === 180) return; // media vuelta: es su propia inversa
+      if (m.deg === 72) { // quintos de vuelta (Megaminx): X, X2, X2' y X'
+        var s2 = after(s, s); SRC[name + '2'] = s2; SRC[name + "2'"] = after(s2, s); SRC[name + "'"] = after(s2, s2);
+        MOVES[name + '2'] = { axis: ax, deg: 144, min: m.min }; MOVES[name + "2'"] = { axis: ax, deg: -144, min: m.min };
+      } else if (m.deg === 90) {
         SRC[name + '2'] = after(s, s); MOVES[name + '2'] = { axis: ax, deg: 180, min: m.min }; SRC[name + "'"] = after(after(s, s), s);
       } else SRC[name + "'"] = after(s, s);
       MOVES[name + "'"] = { axis: ax, deg: -m.deg, min: m.min };
@@ -72,7 +76,7 @@
     }
 
     E = {
-      FACES: FACES, NF: NF, NN: NN, CELLS: spec.cells, SIDES: spec.sides, MID: spec.mid, FRAMES: spec.frames, PTS: PTS, MOVES: MOVES,
+      SRC: SRC, FACES: FACES, NF: NF, NN: NN, CELLS: spec.cells, SIDES: spec.sides, MID: spec.mid, FRAMES: spec.frames, PTS: PTS, MOVES: MOVES,
       compose: compose, applySrc: applySrc, track: track, solvedState: solvedState, rotateFaceBlock: rotateFaceBlock, postures: postures, at: at,
       parseAlg: CS.parseAlg, invertToken: CS.invertToken, invertAlg: CS.invertAlg,
       applyMove: function (st, m) { if (!SRC[m]) throw new Error('movimiento desconocido: ' + m); return applySrc(st, SRC[m]); },

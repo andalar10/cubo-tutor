@@ -12,6 +12,10 @@ var out = r('index.template.html')
   .replace('/*__SOLVER2__*/', function () { return r('solver2.js'); })
   .replace('/*__PYRAMINX__*/', function () { return r('pyraminx.js'); })
   .replace('/*__SKEWB__*/', function () { return r('skewb.js'); })
+  .replace('/*__DUO__*/', function () { return r('duo.js'); })
+  .replace('/*__MEGAMINX__*/', function () { return r('megaminx.js'); })
+  .replace('/*__SHAPE__*/', function () { return r('shape.js'); })
+  .replace('/*__AXIS__*/', function () { return r('axis.js'); })
   .replace('/*__APP__*/', function () { return r('app.js'); });
 fs.writeFileSync(path.join(__dirname, 'index.html'), out);
 var ver = require('crypto').createHash('sha1').update(out).digest('hex').slice(0, 10);
