@@ -1,5 +1,14 @@
 /* Cubo Tutor. Móvil primero; a partir de 700 px (o en apaisado) dos columnas; html.tv para la tele.
    Todo sale de los tokens de abajo: no poner tamaños de letra, radios ni colores sueltos. */
+/* Letras propias (carpeta fonts/): no se pide nada a otros servidores */
+@font-face { font-family: 'DM Sans'; font-weight: 400; font-display: swap; src: url(fonts/dm-sans-400.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-weight: 500; font-display: swap; src: url(fonts/dm-sans-500.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-weight: 700; font-display: swap; src: url(fonts/dm-sans-700.woff2) format('woff2'); }
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 600; font-display: swap; src: url(fonts/bricolage-grotesque-600.woff2) format('woff2'); }
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 700; font-display: swap; src: url(fonts/bricolage-grotesque-700.woff2) format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 600; font-display: swap; src: url(fonts/jetbrains-mono-600.woff2) format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 700; font-display: swap; src: url(fonts/jetbrains-mono-700.woff2) format('woff2'); }
+
 :root {
   /* color: neutros verdosos fríos, acento azul petróleo */
   --bg: #eef1f0; --surface: #ffffff; --ink: #142022; --muted: #526366; --line: #cdd8d7; --edge: #7d9092;

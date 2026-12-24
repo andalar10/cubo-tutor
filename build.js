@@ -1,4 +1,5 @@
-// Inserta CSS, solver y app en un único index.html (sin minificar) y genera sw.js con la versión.
+// Inserta CSS, solver y app en un único index.html (sin minificar), genera sw.js con la versión
+// y escribe en vercel.json la política de seguridad (CSP) con la huella de cada <script> de index.html.
 var fs = require('fs'), path = require('path');
 var r = function (f) { return fs.readFileSync(path.join(__dirname, 'src', f), 'utf8'); };
 var out = r('index.template.html')
@@ -16,3 +17,14 @@ fs.writeFileSync(path.join(__dirname, 'index.html'), out);
 var ver = require('crypto').createHash('sha1').update(out).digest('hex').slice(0, 10);
 fs.writeFileSync(path.join(__dirname, 'sw.js'), r('sw.template.js').split('__VERSION__').join(ver));
 console.log('index.html', out.length, 'bytes · sw.js versión', ver);
+
+// CSP: solo se ejecutan los scripts de este build y solo se carga lo propio. Si cambia un script y no se
+// relanza el build, el navegador lo bloquea: index.html y vercel.json se suben siempre juntos.
+var hashes = [], re = /<script>([\s\S]*?)<\/script>/g, m;
+while ((m = re.exec(out))) hashes.push("'sha256-" + require('crypto').createHash('sha256').update(m[1], 'utf8').digest('base64') + "'");
+var csp = ["default-src 'none'", 'script-src ' + hashes.join(' '), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'",
+  "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join('; ');
+var vf = path.join(__dirname, 'vercel.json'), conf = JSON.parse(fs.readFileSync(vf, 'utf8'));
+conf.headers.forEach(function (b) { b.headers.forEach(function (x) { if (x.key === 'Content-Security-Policy') x.value = csp; }); });
+fs.writeFileSync(vf, JSON.stringify(conf, null, 2) + '\n');
+console.log('vercel.json CSP con', hashes.length, 'scripts');

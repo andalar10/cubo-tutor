@@ -1,0 +1,7 @@
+# Solo se publica la app: index.html, sw.js, manifest, icons/ y fonts/
+/src
+/test
+/tools
+/build.js
+/CHANGELOG.md
+/README.md

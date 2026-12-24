@@ -8,7 +8,7 @@ PWA en español para aprender a resolver el cubo de Rubik 3x3 por capas (método
 
 ## Desarrollo
 ```
-node build.js                 # regenera index.html y sw.js
+node build.js                 # regenera index.html, sw.js y la CSP de vercel.json (subir los tres juntos)
 node test/solver.test.js 500  # pruebas del solucionador (mezclas aleatorias)
 node test/solver4.test.js 600  # lo mismo para el 4x4
 python3 test/e2e_4x4.py       # 4x4 completo en el navegador
@@ -18,5 +18,6 @@ node test/small.test.js 400   # 2x2, Pyraminx y Skewb
 python3 test/e2e_small.py     # los tres completos en el navegador
 python3 test/e2e_auto.py      # fotos barajadas y giradas -> estado correcto (Playwright + Chrome)
 python3 test/e2e_coach.py     # recorre los 7 pasos del tutor
+python3 test/e2e_security.py  # cabeceras, sin terceros y copia sin conexión
 ```
 Historial de funcionalidades y lista de comprobaciones clave: `CHANGELOG.md`.

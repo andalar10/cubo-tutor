@@ -452,7 +452,7 @@
       inp.addEventListener('change', function () {
         var f = inp.files && inp.files[0]; if (!f) return;
         var img = new Image();
-        img.onload = function () { cap.img = img; cap.zoom = 1; cap.ox = 0; cap.oy = 0; zoom.value = '1'; empty.classList.add('hidden'); useBtn.disabled = false; draw(); };
+        img.onload = function () { URL.revokeObjectURL(img.src); cap.img = img; cap.zoom = 1; cap.ox = 0; cap.oy = 0; zoom.value = '1'; empty.classList.add('hidden'); useBtn.disabled = false; draw(); };
         img.onerror = function () { frameMsg.textContent = 'Esa foto no se ha podido abrir. Prueba con otra, mejor en JPG o PNG.'; URL.revokeObjectURL(img.src); };
         frameMsg.textContent = '';
         inp.value = '';
@@ -474,7 +474,7 @@
       var list = [];
       for (var i = 0; i < files.length; i++) {
         txt.textContent = 'Leyendo foto ' + (i + 1) + ' de ' + files.length + '…'; bar.value = i;
-        var img = await new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = URL.createObjectURL(files[i]); });
+        var img = await new Promise(function (res) { var im = new Image(); im.onload = function () { URL.revokeObjectURL(im.src); res(im); }; im.onerror = function () { URL.revokeObjectURL(im.src); res(null); }; im.src = URL.createObjectURL(files[i]); });
         if (!allBtn.isConnected) return; // ha salido de la pantalla mientras se leían
         if (!img) { broken++; continue; }
         var c2 = off.getContext('2d'), s0 = Math.max(CANVAS / img.width, CANVAS / img.height), w = img.width * s0, hh = img.height * s0;

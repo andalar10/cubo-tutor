@@ -168,3 +168,12 @@ Ejecutar tras cada cambio relevante:
 - Código: `src/puzzle.js` (`CuboPuzzle`: base común), `src/solver2.js` (`CuboSolver2`), `src/pyraminx.js` (`CuboPyraminx`), `src/skewb.js` (`CuboSkewb`); en `src/app.js`, `Poly3D`, `polyFace`, `polyOverlay`, `levelKey` (sustituye a `from3`) y `thing`.
 - Comprobaciones nuevas: `node test/small.test.js 400` y `python3 test/e2e_small.py` (los dos aceptan `2x2`, `pyraminx` o `skewb` para lanzarlos por separado). `e2e_ux.py` espera el 2x2 a la derecha del 3x3 en el menú.
 - Sin probar todavía: fotos de un 2x2, un Pyraminx y un Skewb reales (solo con imágenes generadas).
+
+## v3.1 · Seguridad
+- La copia sin conexión ya no se estropea: antes, abrir una dirección que no existe la sustituía por la página de error. Ahora solo se guarda la portada, y funciona sin conexión desde la primera visita.
+- Las letras van dentro de la app (`fonts/`, licencia OFL): no se pide nada a Google ni a otros servidores, y también se ven sin conexión.
+- Cabeceras de protección en `vercel.json`: solo se ejecutan los scripts del propio build (CSP con la huella de cada uno), la app no se puede incrustar en otras webs y no se envía la dirección de origen a otros sitios.
+- En la web solo se publica la app: `src/`, `test/`, `tools/`, `build.js` y los `.md` quedan en el repositorio (`.vercelignore`).
+- Las fotos se liberan de la memoria en cuanto se han leído.
+- Código: `build.js` calcula la CSP y la escribe en `vercel.json`; `index.html`, `sw.js` y `vercel.json` se suben siempre juntos tras `node build.js`.
+- Comprobación nueva: `python3 test/e2e_security.py`.
